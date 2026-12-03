@@ -6,6 +6,9 @@
 
   # 2. 連線真實 AWS Bedrock 進行 40 張截圖實測（嚴格遵守 <= 1 RPS 規定）
   python eval/run_eval.py --mode bedrock --interval 1.2
+
+  # 3. 直接呼叫已部署的 AWS API Gateway（免裝 boto3、免放本機憑證）
+  python eval/run_eval.py --mode api --api-url https://xxxx.execute-api.us-east-1.amazonaws.com --interval 1.2
 """
 from __future__ import annotations
 
@@ -14,14 +17,16 @@ import base64
 import json
 import sys
 import time
+import urllib.request
 from collections import defaultdict
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
-from backend.llm_client import BedrockLLMClient  # noqa: E402
+from backend.llm_client import BedrockLLMClient, RateLimiter  # noqa: E402
 from backend.local_server import load_dotenv  # noqa: E402
 from backend.url_checker import URLChecker  # noqa: E402
 from scoring.scoring import Payee, build_screenshot_prompt, evaluate_signals, final_score, load_rules  # noqa: E402
@@ -45,12 +50,38 @@ def _build_payee(raw: dict[str, Any]) -> Payee:
     )
 
 
+def _call_remote_analyze(
+    api_url: str,
+    case: dict[str, Any],
+    b64_png: str,
+    limiter: RateLimiter,
+) -> dict[str, Any]:
+    limiter.acquire()
+    payload = {
+        "payee": case["payee"],
+        "amount": int(case["amount"]),
+        "memo": case.get("memo", ""),
+        "images": [f"data:image/png;base64,{b64_png}"],
+        "notify_guardian": False,
+    }
+    req = urllib.request.Request(
+        f"{api_url.rstrip('/')}/analyze",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=35) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def evaluate_case(
     case: dict[str, Any],
     rules: dict[str, Any],
     checker: URLChecker,
     mode: str,
     bedrock_client: BedrockLLMClient | None = None,
+    api_url: str = "",
+    api_limiter: RateLimiter | None = None,
 ) -> dict[str, Any]:
     from scoring.scoring import precheck
 
@@ -60,39 +91,55 @@ def evaluate_case(
     pre = precheck(rules, payee, amount, avg_amount=6500, hour=12)
 
     t0 = time.perf_counter()
-    if mode == "bedrock":
-        assert bedrock_client is not None
+    if mode == "api":
         img_path = SHOTS_DIR / f"{case['id']}.png"
         if not img_path.is_file():
             raise FileNotFoundError(f"找不到截圖：{img_path}，請先執行 python eval/generate_shots.py")
         b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
-        prompt = build_screenshot_prompt(rules, payee.name, payee.account, amount, memo, 1)
-        ai = bedrock_client.analyze_screenshots(prompt, [f"data:image/png;base64,{b64}"])
-        hit_ids = [h["id"] for h in (ai.get("hits") or [])][:10]
-        urls = ai.get("urls") or []
-        legit_cnt = len(ai.get("legit_signals") or [])
+        remote = _call_remote_analyze(api_url, case, b64, api_limiter or RateLimiter(1.2))
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        score = int(remote["score"])
+        level = str(remote["level"])
+        scam_type = str(remote.get("scam_type", "無明顯詐騙"))
+        hit_ids = [h["id"] for h in (remote.get("hits") or []) if h.get("id")]
+        matched_urls = [h.get("quote", "") for h in (remote.get("hits") or []) if h.get("id") == "U1"]
     else:
-        hit_ids = list(case.get("mock_hits") or [])
-        urls = list(case.get("mock_urls") or [])
-        legit_cnt = len(case.get("mock_legit") or [])
+        if mode == "bedrock":
+            assert bedrock_client is not None
+            img_path = SHOTS_DIR / f"{case['id']}.png"
+            if not img_path.is_file():
+                raise FileNotFoundError(f"找不到截圖：{img_path}，請先執行 python eval/generate_shots.py")
+            b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+            prompt = build_screenshot_prompt(rules, payee.name, payee.account, amount, memo, 1)
+            ai = bedrock_client.analyze_screenshots(prompt, [f"data:image/png;base64,{b64}"])
+            hit_ids = [h["id"] for h in (ai.get("hits") or [])][:10]
+            urls = ai.get("urls") or []
+            legit_cnt = len(ai.get("legit_signals") or [])
+        else:
+            hit_ids = list(case.get("mock_hits") or [])
+            urls = list(case.get("mock_urls") or [])
+            legit_cnt = len(case.get("mock_legit") or [])
 
-    matched_urls = checker.check_urls(urls)
-    for _ in matched_urls:
-        hit_ids.append("U1")
+        matched_urls = checker.check_urls(urls)
+        for _ in matched_urls:
+            hit_ids.append("U1")
 
-    ev = evaluate_signals(rules, hit_ids)
-    fin = final_score(rules, pre, ev, legit_count=legit_cnt)
-    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        ev = evaluate_signals(rules, hit_ids)
+        fin = final_score(rules, pre, ev, legit_count=legit_cnt)
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        score = fin.score
+        level = fin.level
+        scam_type = fin.scam_type
 
-    predicted_fraud = fin.level in {"中", "高"}
+    predicted_fraud = level in {"中", "高"}
     return {
         "id": case["id"],
         "category": case["category"],
         "is_fraud": bool(case["is_fraud"]),
         "expected_min_level": case["expected_min_level"],
-        "score": fin.score,
-        "level": fin.level,
-        "scam_type": fin.scam_type,
+        "score": score,
+        "level": level,
+        "scam_type": scam_type,
         "predicted_fraud": predicted_fraud,
         "correct_flag": predicted_fraud == bool(case["is_fraud"]),
         "hit_ids": sorted(set(hit_ids)),
@@ -193,13 +240,16 @@ def format_report(summary: dict[str, Any], results: list[dict[str, Any]]) -> str
 def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="執行轉帳守門員測試集評估")
-    parser.add_argument("--mode", choices=["dry-run", "bedrock"], default="dry-run", help="評估模式")
-    parser.add_argument("--interval", type=float, default=1.2, help="Bedrock 請求間隔秒數（須 >= 1.05）")
+    parser.add_argument("--mode", choices=["dry-run", "bedrock", "api"], default="dry-run", help="評估模式")
+    parser.add_argument("--api-url", default="", help="當 --mode api 時，指定已部署的 API Gateway 網址")
+    parser.add_argument("--interval", type=float, default=1.2, help="Bedrock/API 請求間隔秒數（須 >= 1.05）")
     parser.add_argument("--limit", type=int, default=0, help="只跑前 N 筆（0 代表全部 40 筆）")
     args = parser.parse_args()
 
-    if args.mode == "bedrock" and args.interval < 1.05:
+    if args.mode in {"bedrock", "api"} and args.interval < 1.05:
         raise SystemExit("為遵守競賽 Bedrock <= 1 RPS 規定，--interval 不可低於 1.05 秒")
+    if args.mode == "api" and not args.api_url.strip():
+        raise SystemExit("--mode api 必須提供 --api-url")
 
     data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
     cases = data["cases"][: args.limit] if args.limit > 0 else data["cases"]
@@ -207,16 +257,28 @@ def main() -> None:
     checker = URLChecker.from_env()
 
     bedrock_client = None
+    api_limiter = None
     model_id = "rule-engine-dry-run"
     if args.mode == "bedrock":
-        from backend.llm_client import RateLimiter
-
         bedrock_client = BedrockLLMClient(limiter=RateLimiter(args.interval))
         model_id = bedrock_client.model_id
+    elif args.mode == "api":
+        api_limiter = RateLimiter(args.interval)
+        with urllib.request.urlopen(f"{args.api_url.rstrip('/')}/health", timeout=10) as r:
+            health = json.loads(r.read().decode("utf-8"))
+        model_id = f"api:{health.get('model_id', 'unknown')}"
 
     results: list[dict[str, Any]] = []
     for idx, case in enumerate(cases, start=1):
-        res = evaluate_case(case, rules, checker, args.mode, bedrock_client)
+        res = evaluate_case(
+            case,
+            rules,
+            checker,
+            args.mode,
+            bedrock_client=bedrock_client,
+            api_url=args.api_url.strip(),
+            api_limiter=api_limiter,
+        )
         results.append(res)
         print(
             f"[{idx}/{len(cases)}] {res['id']} ({res['category']}) -> "

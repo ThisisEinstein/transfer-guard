@@ -212,7 +212,8 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(_normalize_box([10, 20, 60, 15], (720, 500)), [0.1, 0.2, 0.6, 0.15])
         self.assertEqual(_normalize_box([0.1, 0.2, 0.5, 0.1], (720, 500)), [0.1, 0.2, 0.5, 0.1])
         prompt = build_screenshot_prompt(load_rules(), "Amy", "013", 100000, "", 1)
-        self.assertIn("0 到 1 的比例", prompt)
+        self.assertIn("0到1比例", prompt)
+        self.assertIn("對話氣泡", prompt)
 
 
 class DatasetIntegrityTests(unittest.TestCase):
@@ -227,6 +228,50 @@ class DatasetIntegrityTests(unittest.TestCase):
         for case in cases:
             for sig_id in case.get("mock_hits", []):
                 self.assertIn(sig_id, valid_ids, f"無效的特徵代號 {sig_id} 出現在 {case['id']}")
+
+    def test_eval_api_mode_parses_remote_response(self):
+        from eval.run_eval import evaluate_case
+
+        rules = load_rules()
+        checker = URLChecker()
+        dataset = json.loads((ROOT_DIR / "eval" / "dataset.json").read_text(encoding="utf-8"))
+        case = dataset["cases"][0]
+
+        fake_resp = MagicMock()
+        fake_resp.__enter__.return_value = fake_resp
+        fake_resp.read.return_value = json.dumps(
+            {
+                "score": 80,
+                "level": "高",
+                "scam_type": "假冒親友借錢",
+                "hits": [{"id": "F1"}, {"id": "G4"}],
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+
+        shots_dir = ROOT_DIR / "eval" / "screenshots"
+        shots_dir.mkdir(parents=True, exist_ok=True)
+        dummy_shot = shots_dir / f"{case['id']}.png"
+        existed = dummy_shot.is_file()
+        if not existed:
+            dummy_shot.write_bytes(b"\x89PNG\r\n\x1a\n1234")
+        try:
+            with patch("eval.run_eval.urllib.request.urlopen", return_value=fake_resp) as mock_open:
+                res = evaluate_case(
+                    case,
+                    rules,
+                    checker,
+                    mode="api",
+                    api_url="https://example.execute-api.us-east-1.amazonaws.com",
+                    api_limiter=RateLimiter(1.0),
+                )
+            self.assertEqual(res["score"], 80)
+            self.assertEqual(res["level"], "高")
+            self.assertTrue(res["correct_flag"])
+            self.assertTrue(mock_open.called)
+        finally:
+            if not existed and dummy_shot.is_file():
+                dummy_shot.unlink()
 
 
 if __name__ == "__main__":

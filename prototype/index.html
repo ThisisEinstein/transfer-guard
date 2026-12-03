@@ -314,7 +314,8 @@ function seed(){let s=20261204;const r=()=>(s=s*16807%2147483647)/2147483647;con
   const amt=lv==='低'?30000+Math.round(r()*50)*1000:Math.round(Math.exp(Math.log(20000)+r()*Math.log(25))/1000)*1000;
   const type=lv==='低'?'無明顯詐騙':pick(['假投資','假檢警','假網拍','假冒親友借錢','假交友','解除分期','色情應召'],[.35,.15,.15,.12,.1,.08,.05]);
   let st=lv==='低'?'放行':lv==='中'?pick(['警告後放行','自行取消','確認詐騙','誤報'],[.6,.3,.06,.04]):pick(['確認詐騙','自行取消','誤報','待處理'],[.45,.25,.2,.1]);
-  if(st==='待處理'&&d>2)st='誤報';
+  // 兩天前的待處理案件應已結案：照高風險的處置比例重抽（舊版全部改成誤報，會把精確度灌低）
+  if(st==='待處理'&&d>2)st=pick(['確認詐騙','自行取消','誤報'],[.45/.9,.25/.9,.2/.9]);
   const score=lv==='低'?10+Math.floor(r()*29):lv==='中'?40+Math.floor(r()*30):70+Math.floor(r()*30);
   out.push({id:'s'+out.length,ts,amt,level:lv,score,up:r()<.45,type,status:st,payee:'（模擬）',demo:false,guard:lv==='高'&&r()<.55?'自動':''})}}
  return out}
@@ -602,7 +603,8 @@ function vBank(){if(S.caseId){const e=EV.find(x=>x.id===S.caseId);if(e)return vC
  '<div class="kpis"><div class="kpi hl"><b>'+fmt(blocked.reduce((a,e)=>a+e.amt,0))+'</b><span>攔下金額（取消＋確認詐騙）</span></div><div class="kpi"><b>'+N+'</b><span>觸發安心檢查</span></div>'+
  '<div class="kpi"><b>'+(N?Math.round(c(e=>e.up)/N*100):0)+'%</b><span>截圖上傳率</span></div><div class="kpi"><b>'+c(e=>e.level==='高')+'</b><span>高風險暫緩</span></div>'+
  '<div class="kpi"><b>'+c(e=>e.guard)+'</b><span>通知守護人</span></div><div class="kpi"><b>'+conf+'</b><span>行員確認為詐騙</span></div>'+
- '<div class="kpi"><b>'+(conf+fp?Math.round(conf/(conf+fp)*100):0)+'%</b><span>精確度（確認詐騙 ÷ 確認＋誤報）</span></div><div class="kpi"><b>'+pend.length+'</b><span>待行員處理</span></div></div>'+
+ '<div class="kpi"><b>'+(conf+fp?Math.round(conf/(conf+fp)*100):0)+'%</b><span>行員標記精確度（確認詐騙 ÷ 確認＋誤報）</span></div><div class="kpi"><b>'+pend.length+'</b><span>待行員處理</span></div></div>'+
+ '<h2>AI 判讀離線實測（v0.2，真實 Bedrock）</h2><div class="panel small"><b>165 改編測試集 76 筆</b>：攔下詐騙 52/52（100%），誤報 0/24（0%）；v0.1 舊版誤報 4/24（16.7%）。<br><b>自製測試集 40 筆</b>（含 2 筆提示注入）：攔下 20/20，誤報 0/20；v0.1 舊版誤報 1/20。<br><span class="mute">測試對話皆為團隊自製的虛構截圖，詐騙對話改編自 165 公開案例；完整報告見 GitHub 的 eval/report_165.md。上方 KPI 為模擬營運資料，與此實測無關。</span></div>'+
  '<h2>待處理與最近案件</h2><p class="small mute">點案件開啟案件卡：AI 證據、關懷話術、標記結果。</p>'+recent.map(e=>'<button class="ev" data-act="open" data-id="'+e.id+'"><div class="top"><span>'+md(e.ts)+' '+hm(e.ts)+'　'+esc(e.payee)+'</span><span class="amt2">'+fmt(e.amt)+'</span></div>'+
   '<span class="small mute">'+e.level+'風險 '+e.score+' 分　'+esc(e.type)+'　</span><span class="st'+(e.status==='待處理'?' p':'')+'">'+esc(e.status)+'</span>'+(e.demo?' <span class="st">Demo</span>':'')+'</button>').join('')+
  '<h2>每日觸發與攔下</h2><div class="cols">'+days.map(d=>'<div style="height:'+(d.n/mx*100)+'%" title="'+md(d.t)+'：觸發 '+d.n+'，攔下 '+d.b+'"><i style="height:'+(d.n?d.b/d.n*100:0)+'%"></i></div>').join('')+'</div>'+

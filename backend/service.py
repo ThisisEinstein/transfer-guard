@@ -1,0 +1,326 @@
+"""轉帳守門員核心服務編排層。
+
+負責串接 scoring.py 評分引擎、165 涉詐網址比對、Bedrock/Mock LLM 客戶端、
+Textract 紅框定位、SNS 守護人通知與案件紀錄存取。
+"""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import asdict
+from typing import Any
+
+from backend.aws_extras import locate_quotes_with_textract, notify_guardian_sns
+from backend.llm_client import get_llm_client, parse_image_payload
+from backend.storage import CASE_EXAMPLES, DEFAULT_USER_AVG, compute_kpis, get_case_store, resolve_payee
+from backend.url_checker import URLChecker
+from scoring.scoring import build_screenshot_prompt, evaluate_signals, final_score, load_rules
+
+_RULES = load_rules()
+_SIGNALS_BY_ID = {s["id"]: s for s in _RULES["signals"]}
+_QUIZ_BY_KEY = {q["key"]: q for q in _RULES["quiz"]}
+_QUIZ_REASONS = {
+    "secret": "對方要求保密",
+    "auth": "對方自稱公務機關或客服",
+    "profit": "保證獲利或要求先付費",
+}
+
+
+def _trace_step(title: str, note: str, status: str = "ok") -> dict[str, str]:
+    return {"title": title, "note": note, "status": status}
+
+
+def _match_payee_account(payee_account: str, extracted_accounts: list[str]) -> str:
+    if not extracted_accounts:
+        return "截圖中沒有帳號"
+    digits_match = re.search(r"(\d{3,4})$", payee_account or "")
+    if not digits_match:
+        return f"截圖中偵測到 {len(extracted_accounts)} 組帳號，本次收款帳號未提供末碼可供比對"
+    tail = digits_match.group(1)
+    for acc in extracted_accounts:
+        only_digits = re.sub(r"\D", "", str(acc))
+        if only_digits.endswith(tail):
+            return "截圖中的帳號與本次收款帳號一致"
+    return "截圖中的帳號與本次收款帳號不同"
+
+
+def handle_health() -> dict[str, Any]:
+    """回傳後端健康狀態、目前啟用的 LLM 模式與 165 清單來源（不含任何機密）。"""
+    client = get_llm_client()
+    checker = URLChecker.from_env()
+    store = get_case_store()
+    return {
+        "ok": True,
+        "mode": client.mode,
+        "model_id": getattr(client, "model_id", ""),
+        "url_source": checker.source,
+        "url_count": len(checker.domains),
+        "storage": store.backend_name,
+        "textract_enabled": os.environ.get("ENABLE_TEXTRACT", "").strip().lower() in {"1", "true", "yes"},
+        "sns_enabled": bool(os.environ.get("SNS_TOPIC_ARN", "").strip()),
+        "rules_version": _RULES.get("version", "0.1.0"),
+    }
+
+
+def handle_precheck(payload: dict[str, Any]) -> dict[str, Any]:
+    """執行交易與收款帳戶事前風險檢查。"""
+    payee = resolve_payee(payload)
+    amount = int(payload.get("amount", 0))
+    if amount <= 0:
+        raise ValueError("轉帳金額必須大於 0")
+    avg_amount = int(payload.get("avg_amount", DEFAULT_USER_AVG))
+    sent_24h = int(payload.get("sent_24h", 0))
+    hour = int(payload.get("hour", 12))
+    pre = precheck_result = __precheck(payee, amount, avg_amount, sent_24h, hour)
+    data = asdict(precheck_result)
+    data["trigger"] = pre.trigger
+    data["payee_name"] = payee.name
+    data["payee_account"] = payee.account
+    return data
+
+
+def __precheck(payee, amount: int, avg_amount: int, sent_24h: int, hour: int):
+    from scoring.scoring import precheck
+
+    return precheck(_RULES, payee, amount, avg_amount, sent_24h=sent_24h, hour=hour)
+
+
+def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
+    """執行完整多模態截圖防詐分析流程（不保存截圖原圖）。"""
+    payee = resolve_payee(payload)
+    amount = int(payload.get("amount", 0))
+    if amount <= 0:
+        raise ValueError("轉帳金額必須大於 0")
+    memo = str(payload.get("memo") or "")
+    avg_amount = int(payload.get("avg_amount", DEFAULT_USER_AVG))
+    sent_24h = int(payload.get("sent_24h", 0))
+    hour = int(payload.get("hour", 12))
+    images = list(payload.get("images") or [])
+    demo_keys = list(payload.get("demo_keys") or [])
+    notify_guardian = bool(payload.get("notify_guardian", True))
+
+    pre = __precheck(payee, amount, avg_amount, sent_24h, hour)
+    client = get_llm_client()
+    checker = URLChecker.from_env()
+    trace: list[dict[str, str]] = []
+
+    prompt = build_screenshot_prompt(
+        _RULES,
+        payee_name=payee.name,
+        payee_account=payee.account,
+        amount=amount,
+        memo=memo,
+        n_images=max(1, len(images)),
+    )
+    ai = client.analyze_screenshots(prompt, images, demo_keys=demo_keys)
+    if not ai.get("readable", True):
+        return {
+            "readable": False,
+            "error_code": "unreadable",
+            "mode": client.mode,
+            "message": "AI 讀不出截圖中的對話內容，請換一張清楚的截圖，或改答快問快答。",
+        }
+
+    raw_hits = [h for h in (ai.get("hits") or []) if h.get("id") in _SIGNALS_BY_ID][:10]
+    ai["hits"] = raw_hits
+    unique_hit_count = len({h["id"] for h in raw_hits})
+    legit_signals = ai.get("legit_signals") or []
+    trace.append(
+        _trace_step(
+            f"讀取對話截圖，逐項檢查 {len(_SIGNALS_BY_ID) - 1} 個詐騙特徵",
+            f"命中 {unique_hit_count} 個特徵、{len(legit_signals)} 個正常跡象（{client.mode}）",
+        )
+    )
+
+    # 查詢 165 涉詐網址清單
+    urls = [u for u in (ai.get("urls") or []) if u]
+    matched_urls = checker.check_urls(urls)
+    hits_with_tools = list(raw_hits)
+    for u in matched_urls:
+        hits_with_tools.append({"id": "U1", "quote": u, "tool": True, "img": 0})
+    if not urls:
+        url_note = "截圖中沒有網址"
+    elif matched_urls:
+        url_note = f"查了 {len(urls)} 個網址，命中 {len(matched_urls)} 個：{'、'.join(matched_urls)}"
+    else:
+        url_note = f"查了 {len(urls)} 個網址，命中 0 個"
+    trace.append(_trace_step("查詢 165 涉詐網址清單", url_note))
+
+    # 比對收款帳戶
+    acct_note = _match_payee_account(payee.account, ai.get("accounts") or [])
+    trace.append(_trace_step("比對收款帳戶", f"{acct_note}；帳戶風險 {pre.acct} 分"))
+
+    # Textract 精準座標（僅在有設定 ENABLE_TEXTRACT=true 且非示範圖時嘗試）
+    if images and not demo_keys and os.environ.get("ENABLE_TEXTRACT", "").strip().lower() in {"1", "true", "yes"}:
+        raw_bytes_list: list[bytes] = []
+        for item in images[:3]:
+            try:
+                raw_bytes, _ = parse_image_payload(item)
+                raw_bytes_list.append(raw_bytes)
+            except Exception:
+                pass
+        hits_with_tools, used_textract = locate_quotes_with_textract(raw_bytes_list, hits_with_tools)
+        if used_textract:
+            trace.append(_trace_step("Amazon Textract 定位關鍵語句座標", "已取得截圖文字精準方框座標"))
+
+    # 比對樣態規則與計算分數
+    ev = evaluate_signals(_RULES, [h["id"] for h in hits_with_tools])
+    pat_note = (
+        "命中：" + "、".join(f"{p['name']}（{'高危' if p['level'] == 'high' else '可疑'}）" for p in ev.patterns)
+        if ev.patterns
+        else "沒有命中任何樣態"
+    )
+    trace.append(_trace_step("比對詐騙樣態規則", pat_note))
+
+    cases = CASE_EXAMPLES.get(ev.scam_type, [])
+    case_note = f"找到 {len(cases)} 則「{ev.scam_type}」示意案例" if cases else "沒有對應的案例類型"
+    trace.append(_trace_step("檢索類似案例", case_note))
+
+    final = final_score(_RULES, pre, ev, legit_count=len(legit_signals))
+    trace.append(_trace_step("計算風險分數", f"對話內容 {final.content} 分；樣態下限 {final.floor}"))
+
+    flags = [
+        {
+            "id": h["id"],
+            "quote": h.get("quote", ""),
+            "reason": _SIGNALS_BY_ID[h["id"]]["label"],
+            "tool": bool(h.get("tool", False)),
+            "img": h.get("img", 0),
+            "box": h.get("box"),
+            "box_source": h.get("box_source", "llm"),
+        }
+        for h in hits_with_tools
+        if h.get("id") in _SIGNALS_BY_ID
+    ]
+
+    guardian_info: dict[str, Any] = {"sent": False, "channel": "none"}
+    if final.level == "高" and notify_guardian:
+        guardian_info = notify_guardian_sns(
+            {
+                "payee": payee.name,
+                "amount": amount,
+                "level": final.level,
+                "score": final.score,
+                "scam_type": final.scam_type,
+                "summary": ai.get("summary", ""),
+            }
+        )
+
+    pre_dict = asdict(pre)
+    pre_dict["trigger"] = pre.trigger
+
+    return {
+        "readable": True,
+        "mode": client.mode,
+        "pre": pre_dict,
+        "ai": ai,
+        "hits": hits_with_tools,
+        "flags": flags,
+        "patterns": ev.patterns,
+        "score": final.score,
+        "weighted": final.weighted,
+        "floor": final.floor,
+        "content": final.content,
+        "level": final.level,
+        "escalations": final.escalations,
+        "scam_type": final.scam_type,
+        "trace": trace,
+        "summary": ai.get("summary", ""),
+        "cases": cases,
+        "guardian": guardian_info,
+    }
+
+
+def handle_analyze_quiz(payload: dict[str, Any]) -> dict[str, Any]:
+    """處理快問快答（3 題）風控評估。"""
+    payee = resolve_payee(payload)
+    amount = int(payload.get("amount", 0))
+    if amount <= 0:
+        raise ValueError("轉帳金額必須大於 0")
+    avg_amount = int(payload.get("avg_amount", DEFAULT_USER_AVG))
+    sent_24h = int(payload.get("sent_24h", 0))
+    hour = int(payload.get("hour", 12))
+    answers = payload.get("answers") or {}
+
+    pre = __precheck(payee, amount, avg_amount, sent_24h, hour)
+    hit_ids: list[str] = []
+    qwhy: list[str] = []
+    extra = 0
+    unsure_pts = int(_RULES.get("quiz_unsure_points", 12))
+    for key, q_def in _QUIZ_BY_KEY.items():
+        val = answers.get(key)
+        if val == "y":
+            hit_ids.append(q_def["yes_signal"])
+            qwhy.append(_QUIZ_REASONS.get(key, key))
+        elif val == "u":
+            extra += unsure_pts
+            qwhy.append(f"{_QUIZ_REASONS.get(key, key)}（不確定）")
+
+    ev = evaluate_signals(_RULES, hit_ids, extra_points=extra)
+    final = final_score(_RULES, pre, ev, legit_count=0)
+
+    trace = [
+        _trace_step("彙整快問快答", f"對話內容 {ev.content} 分"),
+        _trace_step(
+            "比對詐騙樣態規則",
+            "命中：" + "、".join(p["name"] for p in ev.patterns) if ev.patterns else "沒有命中任何樣態",
+        ),
+        _trace_step("計算風險分數", f"總分 {final.score} 分（{final.level}風險）"),
+    ]
+    pre_dict = asdict(pre)
+    pre_dict["trigger"] = pre.trigger
+
+    return {
+        "mode": "rules",
+        "pre": pre_dict,
+        "ai": None,
+        "hits": [{"id": hid} for hid in hit_ids],
+        "flags": [],
+        "qwhy": qwhy,
+        "patterns": ev.patterns,
+        "score": final.score,
+        "weighted": final.weighted,
+        "floor": final.floor,
+        "content": final.content,
+        "level": final.level,
+        "escalations": final.escalations,
+        "scam_type": final.scam_type,
+        "trace": trace,
+        "summary": "",
+        "cases": CASE_EXAMPLES.get(final.scam_type, []),
+    }
+
+
+def handle_generate_talk(payload: dict[str, Any]) -> dict[str, Any]:
+    """依案件證據產生行員關懷話術。"""
+    client = get_llm_client()
+    talk = client.generate_talk_script(payload)
+    return {"mode": client.mode, "talk": talk}
+
+
+def handle_get_cases() -> dict[str, Any]:
+    """取得案件清單與統計 KPI。"""
+    store = get_case_store()
+    cases = store.list_cases()
+    return {"storage": store.backend_name, "cases": cases, "kpis": compute_kpis(cases)}
+
+
+def handle_create_case(payload: dict[str, Any]) -> dict[str, Any]:
+    """儲存一筆完成處置的案件（僅存結構化證據，不可含截圖原圖）。"""
+    sanitized = dict(payload)
+    sanitized.pop("images", None)
+    store = get_case_store()
+    saved = store.save_case(sanitized)
+    return {"case": saved}
+
+
+def handle_patch_case(case_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """更新案件標記狀態（確認詐騙／誤報／已關懷放行）。"""
+    status = str(payload.get("status") or "").strip()
+    if not status:
+        raise ValueError("缺少 status 欄位")
+    store = get_case_store()
+    updated = store.update_case_status(case_id, status)
+    if updated is None:
+        raise KeyError(f"找不到案件：{case_id}")
+    return {"case": updated}

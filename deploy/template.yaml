@@ -1,0 +1,154 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Transfer Guard (轉帳守門員) - 2026 NTU x Huanan FinTech Hackathon
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: ""
+    Description: 在 Bedrock Console 已啟用的多模態 Model ID（未填時自動進入 mock 模式）
+  EnableTextract:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: 是否啟用 Amazon Textract 定位截圖紅框座標
+
+Resources:
+  # 私有 S3 Bucket（嚴格封鎖所有公開存取，用來存放人工下載的 165 涉詐網站 CSV）
+  ScamUrlsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # DynamoDB 案件表（僅儲存結構化證據與風險分數，不保存任何截圖原圖）
+  CasesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  # 守護人通知 SNS 主題（選用：於 Console 訂閱 Email 或 SMS）
+  GuardianAlertsTopic:
+    Type: AWS::SNS::Topic
+
+  # HTTP API Gateway（含 CORS）
+  TransferGuardApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  # 核心 Python 3.12 Lambda（最小權限 IAM）
+  TransferGuardFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../
+      Handler: backend.lambda_handler.lambda_handler
+      MemorySize: 512
+      Timeout: 30
+      Environment:
+        Variables:
+          LLM_PROVIDER: auto
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_MIN_INTERVAL_SEC: "1.15"
+          CASES_TABLE: !Ref CasesTable
+          SCAM_URLS_S3_BUCKET: !Ref ScamUrlsBucket
+          SCAM_URLS_S3_KEY: 165_scam_urls.csv
+          ENABLE_TEXTRACT: !Ref EnableTextract
+          SNS_TOPIC_ARN: !Ref GuardianAlertsTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CasesTable
+        - S3ReadPolicy:
+            BucketName: !Ref ScamUrlsBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt GuardianAlertsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - textract:DetectDocumentText
+              Resource: "*"
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /health
+            Method: GET
+        Precheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /precheck
+            Method: POST
+        Analyze:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /analyze
+            Method: POST
+        AnalyzeQuiz:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /analyze-quiz
+            Method: POST
+        Talk:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /talk
+            Method: POST
+        GetCases:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /cases
+            Method: GET
+        CreateCase:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /cases
+            Method: POST
+        PatchCase:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TransferGuardApi
+            Path: /cases/{id}
+            Method: PATCH
+
+Outputs:
+  ApiUrl:
+    Description: 貼到 prototype/index.html「評分規則 -> 後端 API 設定」的網址
+    Value: !Sub "https://${TransferGuardApi}.execute-api.${AWS::Region}.amazonaws.com"
+  ScamUrlsBucketName:
+    Description: 私有 S3 Bucket（請上傳人工下載的 165_scam_urls.csv）
+    Value: !Ref ScamUrlsBucket
+  GuardianTopicArn:
+    Description: SNS 守護人通知 Topic ARN（可於 Console 訂閱測試信箱）
+    Value: !Ref GuardianAlertsTopic

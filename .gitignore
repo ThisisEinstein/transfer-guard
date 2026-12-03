@@ -1,10 +1,17 @@
 # 憑證與環境變數：絕對不要 commit
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 .aws/
 credentials*
+
+# 打包與測試生成物
+dist/
+eval/screenshots/
+eval/demo_shots/
+eval/results.json
 
 # Python
 __pycache__/

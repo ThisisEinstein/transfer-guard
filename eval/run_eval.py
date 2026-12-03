@@ -1,0 +1,237 @@
+"""對 40 筆虛構測試截圖執行防詐評估並產生報告（eval/report.md & eval/results.json）。
+
+用法：
+  # 1. 離線驗證評分引擎與報表管線（不需 AWS）
+  python eval/run_eval.py --mode dry-run
+
+  # 2. 連線真實 AWS Bedrock 進行 40 張截圖實測（嚴格遵守 <= 1 RPS 規定）
+  python eval/run_eval.py --mode bedrock --interval 1.2
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+from backend.llm_client import BedrockLLMClient  # noqa: E402
+from backend.local_server import load_dotenv  # noqa: E402
+from backend.url_checker import URLChecker  # noqa: E402
+from scoring.scoring import Payee, build_screenshot_prompt, evaluate_signals, final_score, load_rules  # noqa: E402
+
+DATASET_PATH = ROOT_DIR / "eval" / "dataset.json"
+SHOTS_DIR = ROOT_DIR / "eval" / "screenshots"
+RESULTS_PATH = ROOT_DIR / "eval" / "results.json"
+REPORT_PATH = ROOT_DIR / "eval" / "report.md"
+
+
+def _build_payee(raw: dict[str, Any]) -> Payee:
+    return Payee(
+        name=raw["name"],
+        account=raw.get("account", ""),
+        past_transfers=int(raw.get("past_transfers", 0)),
+        relation_days=int(raw.get("relation_days", 0)),
+        account_age_days=int(raw.get("account_age_days", 3650)),
+        sources_24h=int(raw.get("sources_24h", 1)),
+        pass_through=bool(raw.get("pass_through", False)),
+        on_watchlist=bool(raw.get("on_watchlist", False)),
+    )
+
+
+def evaluate_case(
+    case: dict[str, Any],
+    rules: dict[str, Any],
+    checker: URLChecker,
+    mode: str,
+    bedrock_client: BedrockLLMClient | None = None,
+) -> dict[str, Any]:
+    from scoring.scoring import precheck
+
+    payee = _build_payee(case["payee"])
+    amount = int(case["amount"])
+    memo = case.get("memo", "")
+    pre = precheck(rules, payee, amount, avg_amount=6500, hour=12)
+
+    t0 = time.perf_counter()
+    if mode == "bedrock":
+        assert bedrock_client is not None
+        img_path = SHOTS_DIR / f"{case['id']}.png"
+        if not img_path.is_file():
+            raise FileNotFoundError(f"找不到截圖：{img_path}，請先執行 python eval/generate_shots.py")
+        b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+        prompt = build_screenshot_prompt(rules, payee.name, payee.account, amount, memo, 1)
+        ai = bedrock_client.analyze_screenshots(prompt, [f"data:image/png;base64,{b64}"])
+        hit_ids = [h["id"] for h in (ai.get("hits") or [])][:10]
+        urls = ai.get("urls") or []
+        legit_cnt = len(ai.get("legit_signals") or [])
+    else:
+        hit_ids = list(case.get("mock_hits") or [])
+        urls = list(case.get("mock_urls") or [])
+        legit_cnt = len(case.get("mock_legit") or [])
+
+    matched_urls = checker.check_urls(urls)
+    for _ in matched_urls:
+        hit_ids.append("U1")
+
+    ev = evaluate_signals(rules, hit_ids)
+    fin = final_score(rules, pre, ev, legit_count=legit_cnt)
+    latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+
+    predicted_fraud = fin.level in {"中", "高"}
+    return {
+        "id": case["id"],
+        "category": case["category"],
+        "is_fraud": bool(case["is_fraud"]),
+        "expected_min_level": case["expected_min_level"],
+        "score": fin.score,
+        "level": fin.level,
+        "scam_type": fin.scam_type,
+        "predicted_fraud": predicted_fraud,
+        "correct_flag": predicted_fraud == bool(case["is_fraud"]),
+        "hit_ids": sorted(set(hit_ids)),
+        "matched_urls": matched_urls,
+        "latency_ms": latency_ms,
+    }
+
+
+def build_summary(results: list[dict[str, Any]], mode: str, model_id: str) -> dict[str, Any]:
+    tp = sum(1 for r in results if r["is_fraud"] and r["predicted_fraud"])
+    fn = sum(1 for r in results if r["is_fraud"] and not r["predicted_fraud"])
+    fp = sum(1 for r in results if not r["is_fraud"] and r["predicted_fraud"])
+    tn = sum(1 for r in results if not r["is_fraud"] and not r["predicted_fraud"])
+
+    total_fraud = tp + fn
+    total_legit = tn + fp
+    recall = (tp / total_fraud * 100) if total_fraud else 0.0
+    precision = (tp / (tp + fp) * 100) if (tp + fp) else 0.0
+    fpr = (fp / total_legit * 100) if total_legit else 0.0
+    acc = ((tp + tn) / len(results) * 100) if results else 0.0
+    high_risk_recall = (
+        sum(1 for r in results if r["is_fraud"] and r["level"] == "高") / total_fraud * 100
+        if total_fraud
+        else 0.0
+    )
+    avg_latency = sum(r["latency_ms"] for r in results) / len(results) if results else 0.0
+
+    by_cat: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
+    for r in results:
+        by_cat[r["category"]]["total"] += 1
+        if r["correct_flag"]:
+            by_cat[r["category"]]["correct"] += 1
+
+    return {
+        "mode": mode,
+        "model_id": model_id,
+        "total": len(results),
+        "fraud_cases": total_fraud,
+        "legit_cases": total_legit,
+        "tp": tp,
+        "fn": fn,
+        "fp": fp,
+        "tn": tn,
+        "recall_pct": round(recall, 1),
+        "high_risk_recall_pct": round(high_risk_recall, 1),
+        "precision_pct": round(precision, 1),
+        "fpr_pct": round(fpr, 1),
+        "accuracy_pct": round(acc, 1),
+        "avg_latency_ms": round(avg_latency, 1),
+        "by_category": dict(by_cat),
+    }
+
+
+def format_report(summary: dict[str, Any], results: list[dict[str, Any]]) -> str:
+    lines = [
+        "# 轉帳守門員模擬測試集評估報告",
+        "",
+        "> **資料聲明**：本報告所有對話截圖與交易情境皆為 100% 模擬虛構資料，不含任何真實個資或客戶資料。",
+        "",
+        f"- 評估模式：`{summary['mode']}`（模型：`{summary['model_id']}`）",
+        f"- 測試總數：{summary['total']} 筆（詐騙 {summary['fraud_cases']} 筆、正常 {summary['legit_cases']} 筆）",
+        "",
+        "## 核心量化指標",
+        "",
+        "| 指標 | 數值 | 說明 |",
+        "|---|---|---|",
+        f"| 詐騙偵測率（Recall） | **{summary['recall_pct']}%** ({summary['tp']}/{summary['fraud_cases']}) | 判定為中／高風險即攔截或警示 |",
+        f"| 高風險直接暫緩率 | **{summary['high_risk_recall_pct']}%** | 詐騙案中判定為「高風險」之比例 |",
+        f"| 誤報率（FPR） | **{summary['fpr_pct']}%** ({summary['fp']}/{summary['legit_cases']}) | 正常交易被誤判為中／高風險之比例 |",
+        f"| 精確度（Precision） | **{summary['precision_pct']}%** | 攔下案件中確實為詐騙之比例 |",
+        f"| 整體準確率（Accuracy） | **{summary['accuracy_pct']}%** | 全體正確分類比例 |",
+        f"| 平均單筆處理時間 | **{summary['avg_latency_ms']} ms** | 含規則引擎計分與推論 |",
+        "",
+        "## 各類別命中情形",
+        "",
+        "| 類別 | 通過數 / 總數 |",
+        "|---|---|",
+    ]
+    for cat, stat in summary["by_category"].items():
+        lines.append(f"| {cat} | {stat['correct']} / {stat['total']} |")
+
+    lines.extend([
+        "",
+        "## 逐筆明細",
+        "",
+        "| ID | 類別 | 實況 | 預測分數 / 等級 | 判別樣態 | 結果 |",
+        "|---|---|---|---|---|---|",
+    ])
+    for r in results:
+        gt = "詐騙" if r["is_fraud"] else "正常"
+        mark = "OK" if r["correct_flag"] else "MISS"
+        lines.append(
+            f"| {r['id']} | {r['category']} | {gt} | {r['score']}（{r['level']}） | {r['scam_type']} | {mark} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    load_dotenv()
+    parser = argparse.ArgumentParser(description="執行轉帳守門員測試集評估")
+    parser.add_argument("--mode", choices=["dry-run", "bedrock"], default="dry-run", help="評估模式")
+    parser.add_argument("--interval", type=float, default=1.2, help="Bedrock 請求間隔秒數（須 >= 1.05）")
+    parser.add_argument("--limit", type=int, default=0, help="只跑前 N 筆（0 代表全部 40 筆）")
+    args = parser.parse_args()
+
+    if args.mode == "bedrock" and args.interval < 1.05:
+        raise SystemExit("為遵守競賽 Bedrock <= 1 RPS 規定，--interval 不可低於 1.05 秒")
+
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    cases = data["cases"][: args.limit] if args.limit > 0 else data["cases"]
+    rules = load_rules()
+    checker = URLChecker.from_env()
+
+    bedrock_client = None
+    model_id = "rule-engine-dry-run"
+    if args.mode == "bedrock":
+        from backend.llm_client import RateLimiter
+
+        bedrock_client = BedrockLLMClient(limiter=RateLimiter(args.interval))
+        model_id = bedrock_client.model_id
+
+    results: list[dict[str, Any]] = []
+    for idx, case in enumerate(cases, start=1):
+        res = evaluate_case(case, rules, checker, args.mode, bedrock_client)
+        results.append(res)
+        print(
+            f"[{idx}/{len(cases)}] {res['id']} ({res['category']}) -> "
+            f"{res['score']}分 {res['level']}風險 | {'OK' if res['correct_flag'] else 'MISS'}"
+        )
+
+    summary = build_summary(results, args.mode, model_id)
+    RESULTS_PATH.write_text(
+        json.dumps({"summary": summary, "results": results}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    REPORT_PATH.write_text(format_report(summary, results), encoding="utf-8")
+    print(f"\n評估完成！Recall={summary['recall_pct']}%, FPR={summary['fpr_pct']}%, Accuracy={summary['accuracy_pct']}%")
+    print(f"報表已寫入：{REPORT_PATH}")
+
+
+if __name__ == "__main__":
+    main()

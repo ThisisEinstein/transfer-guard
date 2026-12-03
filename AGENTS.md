@@ -31,10 +31,12 @@ backend/
   lambda_handler.py    Lambda 入口（同時提供 HTML 頁面與 REST/HTTP API 路由）
   service.py           核心服務邏輯與 Bedrock 推論串接
   llm_client.py        Bedrock Converse API 適配器（限流、JSON 修復重試）與 mock 模式
-  url_checker.py       涉詐網址比對（支援載入 data/165_scam_urls.csv）
+  url_checker.py       涉詐網址比對（已整合 data/165_scam_urls.csv 並含記憶體快取）
   storage.py           案件儲存層（memory / 選用 DynamoDB）
   aws_extras.py        選用 AWS 整合（Textract / DynamoDB / SNS）
   local_server.py      本機開發伺服器
+data/
+  165_scam_urls.csv    165 官方開放資料去重網域清單（105,893 筆，純網域無個資）
 eval/
   dataset.json         40 筆全虛構測試集（20 詐騙 + 20 正常）
   generate_shots.py    Pillow 截圖生成器（含 eval/demo_shots/）
@@ -83,7 +85,7 @@ HTTP API Gateway（transfer-guard-http-api）
    │
 AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
    ├─ Amazon Bedrock：us.anthropic.claude-sonnet-5-5（Converse API，<= 1 RPS）
-   ├─ 165 涉詐網站 CSV：由 deploy/package_lambda.py 直接打進部署包（免開 S3；目前預設 url_count: 4）
+   ├─ 165 涉詐網站 CSV：已整合 data/165_scam_urls.csv（105,893 筆真實網域 + 4 筆示範網域合計 url_count: 105,897，含記憶體快取；由 deploy/package_lambda.py 直接打進部署包免開 S3）
    ├─ 案件儲存：目前 storage: memory（可選接 DynamoDB）
    └─ 選用擴充：Textract（ENABLE_TEXTRACT=true）、DynamoDB（CASES_TABLE）、SNS（SNS_TOPIC_ARN）
 ```
@@ -112,7 +114,7 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 
 ## 6. 驗收情境與實測指標
 
-`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **25 項單元測試必須全綠**：
+`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **26 項單元測試必須全綠**：
 
 | 情境 | 預期 |
 |---|---|
@@ -136,7 +138,7 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 - [x] 後端 `/analyze` 與全套 API：Bedrock Converse API 讀圖（`us.anthropic.claude-sonnet-5-5`）、`build_screenshot_prompt()` 與 `evaluate_signals()`、`bbox` + IoU 紅框定位、JSON 容錯重試與 `<= 1 RPS` 限流。
 - [x] 前端串接後端 API 並由 Lambda 同源託管，保留「本機模擬 Fallback」開關。
 - [x] 40 張全虛構測試集真實 AWS Bedrock 端到端評估完成，數據記錄於 `eval/report.md`。
-- [ ] 載入人工下載的真實 165 涉詐網站 CSV（`data/165_scam_urls.csv`）並更新 Lambda。
+- [x] 已整合人工下載的真實 165 涉詐網站 CSV（`data/165_scam_urls.csv`，去重 105,893 筆真實網域＋4 筆示範網域合計 `url_count: 105,897`）並加入 `URLChecker.from_env()` 記憶體快取（待於 AWS CloudShell 同步更新 Lambda 部署）。
 - [ ] （選做）評估 DynamoDB 案件持久化、Textract 座標或 SNS 通知；評估是否處理 `L16` 誤報。
 - [ ] （12/4 17:30 死線）完成一頁橫式 PDF 簡報與 3 分鐘內 Demo 影片。
 

@@ -33,7 +33,7 @@ Amazon API Gateway HTTP API（us-east-1）
 AWS Lambda：transfer-guard-api（Python 3.12 / 512 MB / 30s）
    ├─ scoring/ + rules/fraud_rules.json（純標準函式庫、可解釋規則引擎）
    ├─ Amazon Bedrock：us.anthropic.claude-sonnet-5-5（Converse API，<= 1 RPS 限流 + JSON 容錯重試）
-   ├─ backend/url_checker.py（165 涉詐網域比對；支援隨 Lambda 打包 data/165_scam_urls.csv）
+   ├─ backend/url_checker.py（已整合 165 開放資料 CSV：105,893 筆真實涉詐網域 + 4 筆示範網域，合計 105,897 筆含記憶體快取）
    └─ 選用擴充（backend/aws_extras.py）：Textract 文字座標 / DynamoDB 案件持久化 / SNS 守護人通知
 ```
 
@@ -80,7 +80,7 @@ AWS Lambda：transfer-guard-api（Python 3.12 / 512 MB / 30s）
 ## 快速開始（本機開發與測試）
 
 ```bash
-# 1. 執行單元測試（評分引擎 + 後端 API + 測試集驗證，共 25 項）
+# 1. 執行單元測試（評分引擎 + 後端 API + 測試集驗證，共 26 項）
 python -m unittest discover tests
 
 # 2. 啟動本機開發伺服器（同時提供前端頁面與 Lambda API）
@@ -111,10 +111,12 @@ backend/
   lambda_handler.py    AWS Lambda 入口（託管前端 HTML 與 API 路由）
   service.py           核心 API 業務邏輯（/health, /precheck, /analyze, /analyze-quiz, /talk, /cases）
   llm_client.py        Bedrock Converse API 適配器（<= 1 RPS 限流、JSON 修復重試）與 mock 模式
-  url_checker.py       165 涉詐網域比對（支援載入 data/165_scam_urls.csv）
+  url_checker.py       165 涉詐網域比對（已整合 data/165_scam_urls.csv 並含記憶體快取）
   storage.py           案件儲存層（memory / 選用 DynamoDB）
   aws_extras.py        選用 AWS 整合（Textract / DynamoDB / SNS）
   local_server.py      本機開發伺服器
+data/
+  165_scam_urls.csv    165 政府開放資料去重涉詐網域清單（105,893 筆，純網域無個資）
 eval/
   dataset.json         40 筆全虛構測試集定義
   generate_shots.py    Pillow 模擬聊天截圖生成器（含 eval/demo_shots/）
@@ -138,4 +140,4 @@ docs/
 
 ## 資料聲明
 
-收款帳戶資料、銀行端歷史紀錄、類似案例、示範截圖、40 筆評估測試集與內建預設涉詐網域清單皆為模擬或虛構內容，不含任何真實個資。詐騙特徵與樣態整理自 165 打詐儀錶板與刑事局公開資料；權重與門檻是團隊訂的初始值。
+收款帳戶資料、銀行端歷史紀錄、類似案例、示範截圖、40 筆評估測試集與內建預設示範網域清單皆為模擬或虛構內容，不含任何真實個資；`data/165_scam_urls.csv` 為人工下載自政府資料開放平臺之公開涉詐網域清單（已去重僅保留網域）。詐騙特徵與樣態整理自 165 打詐儀錶板與刑事局公開資料；權重與門檻是團隊訂的初始值。

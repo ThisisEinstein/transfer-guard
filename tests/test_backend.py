@@ -50,6 +50,20 @@ class URLCheckerTests(unittest.TestCase):
         self.assertNotIn("ignore.csv", domains)
         self.assertNotIn("page.html", domains)
 
+    def test_from_env_loads_real_165_csv_and_caches(self):
+        with patch.dict(os.environ, {"SCAM_URLS_S3_BUCKET": "", "SCAM_URLS_S3_KEY": "", "SCAM_URLS_CSV_PATH": ""}):
+            checker1 = URLChecker.from_env()
+            checker2 = URLChecker.from_env()
+        self.assertIs(checker1, checker2)
+        self.assertGreaterEqual(len(checker1.domains), 100000)
+        self.assertIn("165_scam_urls.csv", checker1.source)
+        self.assertTrue(checker1.is_hit("https://bbhhshf.cc"))
+        self.assertTrue(checker1.is_hit("https://pay.bbhhshf.cc/login"))
+        self.assertTrue(checker1.is_hit("https://vipstock-tw.example/app"))
+        self.assertFalse(checker1.is_hit("https://www.hncb.com.tw/"))
+        self.assertFalse(checker1.is_hit("https://www.esunbank.com.tw/"))
+        self.assertFalse(checker1.is_hit("https://data.gov.tw/"))
+
 
 class LLMClientTests(unittest.TestCase):
     def test_extract_json_with_code_fence(self):

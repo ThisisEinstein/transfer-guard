@@ -1,6 +1,6 @@
 # 轉帳守門員 Transfer Guard — 團隊交接與接續開發指南
 
-> 更新時間：2026/12/03 22:20（距離 **12/4 17:30 交件** 約 19 小時）
+> 更新時間：2026/12/03 22:38（距離 **12/4 17:30 交件** 約 19 小時）
 > **安全提醒**：本文件不含任何 AWS 憑證、Access Code 或真實個資；AWS 環境將於 **12/4（五）21:00** 自動關閉並清空資料，任何修改請隨時推回 GitHub。
 
 ---
@@ -15,7 +15,7 @@
 * **IAM Role**：`transfer-guard-lambda-role`（最小權限：`AWSLambdaBasicExecutionRole` + `bedrock:InvokeModel` + `textract:DetectDocumentText`）
 * **AWS Lambda**：`transfer-guard-api`（Python 3.12、512 MB、30 秒、`BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5`、`BEDROCK_MIN_INTERVAL_SEC=1.15`）
 * **HTTP API Gateway**：`transfer-guard-http-api`（已設定 CORS，直接作為前後端統一入口）
-* **目前線上狀態**：已同步 `bbox` + 標準 IoU 紅框合併版本；尚未接 DynamoDB（`storage: memory`）與真實 165 CSV（`url_count: 4`）。
+* **目前線上狀態**：Lambda 線上目前為 `bbox` + IoU 紅框版本（`storage: memory`、`url_count: 4`）；**真實 165 涉詐網站 CSV 已整合進 repo（`url_count: 105,897`）並完成打包驗證，待於 AWS CloudShell 同步更新 Lambda**。
 
 ### 3. GitHub 程式碼完成狀態（`ThisisEinstein/transfer-guard` `main`）
 * `backend/`：完整 Lambda 後端（`/`、`/health`、`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`、`/cases/{id}`），含 Bedrock `converse` 適配器（**已移除 `us.anthropic.claude-sonnet-5-5` 停用的 `temperature` 參數**、加入 JSON 未跳脫引號修復與失敗自動重試 1 次）、`<= 1 RPS` 限流、圖片座標 `[0, 1]` 正規化、原圖不保存設計，以及本機開發伺服器 `backend/local_server.py`。
@@ -24,8 +24,9 @@
 * **40 張真實 Bedrock 端到端實測已完成**（報告已存於 `eval/report.md`）：
   * **Recall 100.0% (20/20)**、**高風險直接暫緩率 100.0%**、**FPR 5.0% (1/20)**、**Precision 95.2%**、**Accuracy 97.5% (39/40)**、平均耗時 **5733.7 ms（5.73 秒）**。
   * 唯一誤報：`L16`（健身房課程「續約」誤觸 `C1` 導致 80 分高風險）。
-* `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
-* `tests/`：`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **25 項單元測試全部通過**。
+* `data/165_scam_urls.csv` & `backend/url_checker.py`：已整合人工下載之政府資料開放平臺 165 官方涉詐網站 CSV（去重正規化後 **105,893 筆真實網域** + 4 筆示範網域合計 `url_count: 105,897`，純網域無個資），並於 `URLChecker.from_env()` 加入程序記憶體快取避免重複解析。
+* `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`（已驗證可將 `data/165_scam_urls.csv` 一併壓縮至 ~598 KB 套件）、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
+* `tests/`：`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **26 項單元測試全部通過**。
 
 ---
 
@@ -44,11 +45,12 @@ aws lambda update-function-code --region us-east-1 --function-name transfer-guar
 
 ## 三、下一步要做什麼？（依優先序）
 
-### 1. 載入真實 165 官方涉詐網站 CSV（約 5 分鐘）
-目前後端 `url_count` 是內建的 4 個虛構網域：
-1. 人工到政府資料開放平臺下載 CSV（嚴禁寫爬蟲）：`https://data.gov.tw/dataset/176455`
-2. 存成 `transfer-guard/data/165_scam_urls.csv`
-3. 重跑 `python3 deploy/package_lambda.py` 並執行 `aws lambda update-function-code ...`（腳本會自動把 CSV 包進 Lambda，不需額外開 S3）。
+### 1. 立即同步真實 165 涉詐網站 CSV 至線上 Lambda（約 30 秒，程式碼與 CSV 已進 `main`）
+在 AWS CloudShell 執行上方「二、更新 AWS Lambda 的標準同步指令」即可完成上線，並用以下指令確認 `url_count` 已變為 `105897`：
+```bash
+curl -s https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com/health
+```
+（資料來源：`https://data.gov.tw/dataset/176455`，已人工下載並去重存為 `data/165_scam_urls.csv`，隨 Lambda 一併打包免開 S3。）
 
 ### 2. （選做加分，視時間決定）案件持久化 / 精準紅框 / 守護人真實通知 / `L16` 評估
 * **DynamoDB 案件持久化**（讓手機端送出的高風險案件，另一台電腦開「銀行端」也能即時看到不消失）：建立只含 Partition Key `id (String)` 的表，加上 Lambda 讀寫權限並設定環境變數 `CASES_TABLE=<表名>`。

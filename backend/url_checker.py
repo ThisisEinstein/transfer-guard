@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 try:
     import boto3  # type: ignore
@@ -26,6 +27,7 @@ DEMO_URLS = [
 _DOMAIN_RE = re.compile(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", re.IGNORECASE)
 _IGNORED_EXT_RE = re.compile(r"\.(?:csv|html?|php|aspx?)$", re.IGNORECASE)
 _DEFAULT_CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "165_scam_urls.csv"
+_CHECKER_CACHE: dict[tuple[Any, ...], "URLChecker"] = {}
 
 
 def extract_host(url: str) -> str:
@@ -62,19 +64,24 @@ class URLChecker:
 
     @classmethod
     def from_env(cls) -> "URLChecker":
-        """依環境變數與本機檔案載入 165 涉詐網址清單。"""
+        """依環境變數與本機檔案載入 165 涉詐網址清單，並於程序記憶體快取結果。"""
         bucket = os.environ.get("SCAM_URLS_S3_BUCKET", "").strip()
         key = os.environ.get("SCAM_URLS_S3_KEY", "").strip()
         region = os.environ.get("AWS_REGION", "us-east-1").strip() or "us-east-1"
 
         if bucket and key and boto3 is not None:
+            s3_cache_key: tuple[Any, ...] = ("s3", bucket, key, region)
+            if s3_cache_key in _CHECKER_CACHE:
+                return _CHECKER_CACHE[s3_cache_key]
             try:
                 s3 = boto3.client("s3", region_name=region)
                 resp = s3.get_object(Bucket=bucket, Key=key)
                 raw = resp["Body"].read().decode("utf-8-sig", errors="replace")
                 parsed = parse_domains_from_csv(raw)
                 if parsed:
-                    return cls(parsed, source=f"S3 私有清單（s3://{bucket}/{key}，共 {len(parsed)} 筆）")
+                    checker = cls(parsed, source=f"S3 私有清單（s3://{bucket}/{key}，共 {len(parsed)} 筆）")
+                    _CHECKER_CACHE[s3_cache_key] = checker
+                    return checker
             except Exception:
                 pass
 
@@ -82,14 +89,23 @@ class URLChecker:
         csv_path = Path(csv_path_str) if csv_path_str else _DEFAULT_CSV_PATH
         if csv_path.is_file():
             try:
+                stat = csv_path.stat()
+                csv_cache_key: tuple[Any, ...] = ("csv", str(csv_path.resolve()), stat.st_mtime_ns, stat.st_size)
+                if csv_cache_key in _CHECKER_CACHE:
+                    return _CHECKER_CACHE[csv_cache_key]
                 raw = csv_path.read_text(encoding="utf-8-sig", errors="replace")
                 parsed = parse_domains_from_csv(raw)
                 if parsed:
-                    return cls(parsed, source=f"165 CSV（{csv_path.name}，共 {len(parsed)} 筆）")
+                    checker = cls(parsed, source=f"165 CSV（{csv_path.name}，共 {len(parsed)} 筆）")
+                    _CHECKER_CACHE[csv_cache_key] = checker
+                    return checker
             except Exception:
                 pass
 
-        return cls(set(DEMO_URLS), source="內建示範清單（虛構網域）")
+        demo_cache_key: tuple[Any, ...] = ("demo",)
+        if demo_cache_key not in _CHECKER_CACHE:
+            _CHECKER_CACHE[demo_cache_key] = cls(set(DEMO_URLS), source="內建示範清單（虛構網域）")
+        return _CHECKER_CACHE[demo_cache_key]
 
     def is_hit(self, url: str) -> bool:
         """檢查單一網址是否命中涉詐清單（含父網域匹配）。"""

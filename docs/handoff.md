@@ -1,6 +1,6 @@
 # 轉帳守門員 Transfer Guard — 團隊交接與接續開發指南
 
-> 更新時間：2026/12/03 17:50（距離 **12/4 17:30 交件** 約 23.5 小時）
+> 更新時間：2026/12/03 18:28（距離 **12/4 17:30 交件** 約 23 小時）
 > **安全提醒**：本文件不含任何 AWS 憑證、Access Code 或真實個資；AWS 環境將於 **12/4（五）21:00** 自動關閉並清空資料，任何修改請隨時推回 GitHub。
 
 ---
@@ -17,11 +17,16 @@
 * **HTTP API Gateway**：`transfer-guard-http-api`（已設定 CORS，直接作為前後端統一入口）
 
 ### 3. GitHub 程式碼完成狀態（`ThisisEinstein/transfer-guard` `main`）
-* `backend/`：完整 Lambda 後端（`/health`、`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`、`/cases/{id}`），含 Bedrock `converse` 適配器（已移除 Claude Sonnet 5.5 停用的 `temperature` 參數）、<= 1 RPS 限流、圖片座標 `[0, 1]` 正規化、原圖不保存設計，以及本機開發伺服器 `backend/local_server.py`。
+* `backend/`：完整 Lambda 後端（`/health`、`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`、`/cases/{id}`），含 Bedrock `converse` 適配器（已移除 Claude Sonnet 5.5 停用的 `temperature` 參數、加入 JSON 未跳脫引號修復與失敗自動重試 1 次）、<= 1 RPS 限流、圖片座標 `[0, 1]` 正規化、原圖不保存設計，以及本機開發伺服器 `backend/local_server.py`。
 * `prototype/index.html`：支援同源直接連線 AWS 後端、一鍵切換「本機模擬 Fallback」保命開關，並將同一對話氣泡重疊的紅框合併為單一外框與水平排列編號。
 * `eval/`：40 筆全虛構測試集（20 詐騙含 8 大樣態與 2 筆 Prompt Injection `G8` + 20 正常交易）、Pillow 截圖生成器 `eval/generate_shots.py`（含 2 張現場 Demo 專用圖 `eval/demo_shots/`）、限速評估腳本 `eval/run_eval.py`（支援 `--mode dry-run / bedrock / api`）。
 * `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
-* `tests/test_backend.py`：後端與測試集自動化測試（與 `tests/test_scoring.py` 合計 23 項單元測試）。
+* `tests/test_backend.py`：後端與測試集自動化測試（與 `tests/test_scoring.py` 合計 25 項單元測試全部通過）。
+
+### 4. 已知待處理問題（接手優先看這裡）
+* **自行上傳截圖的紅框位置仍不準確**：內建示範截圖（`SHOTS`）會依 canvas 排版計算精準紅框，但自行上傳的新截圖目前仰賴 LLM 估計 `box` 比例座標，實測位置仍有偏移／不精準。建議後續優先處理：
+  * **解法 A（推薦）**：於 Lambda 環境變數開啟 `ENABLE_TEXTRACT=true`（IAM Role 已預先附上 `textract:DetectDocumentText` 權限），由 Amazon Textract 抓取精準文字座標；若要更精準也可檢查 `backend/aws_extras.py` 的中文字串比對邏輯（Textract 對中文支援度請先單張實測確認）。
+  * **解法 B**：若模型或 OCR 座標仍易偏移，可改為對自行上傳的截圖僅顯示「引文列表與原圖預覽」，或改以文字標籤強調引文。
 
 ---
 

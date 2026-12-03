@@ -54,7 +54,7 @@ def main() -> None:
         out = rt.converse(
             modelId=args.test_model,
             messages=[{"role": "user", "content": [{"text": "請只回覆 OK"}]}],
-            inferenceConfig={"maxTokens": 16, "temperature": 0.0},
+            inferenceConfig={"maxTokens": 16},
         )
         reply = out["output"]["message"]["content"][0]["text"]
         print(f"模型回應正常：{reply!r}")

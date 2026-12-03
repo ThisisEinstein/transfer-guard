@@ -222,7 +222,7 @@ class BedrockLLMClient:
         response = self._client.converse(
             modelId=self.model_id,
             messages=[{"role": "user", "content": content_blocks}],
-            inferenceConfig={"maxTokens": max_tokens, "temperature": 0.0},
+            inferenceConfig={"maxTokens": max_tokens},
         )
         msg_content = response.get("output", {}).get("message", {}).get("content", [])
         text_parts = [blk["text"] for blk in msg_content if isinstance(blk, dict) and "text" in blk]

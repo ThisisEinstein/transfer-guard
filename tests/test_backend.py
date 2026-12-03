@@ -109,6 +109,7 @@ class LLMClientTests(unittest.TestCase):
         call_kwargs = fake_rt.converse.call_args.kwargs
         self.assertEqual(call_kwargs["modelId"], "test-model")
         self.assertEqual(call_kwargs["messages"][0]["content"][0]["image"]["format"], "png")
+        self.assertNotIn("temperature", call_kwargs["inferenceConfig"])
 
 
 class LambdaHandlerTests(unittest.TestCase):

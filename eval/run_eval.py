@@ -31,6 +31,7 @@ from backend.local_server import load_dotenv  # noqa: E402
 from backend.url_checker import URLChecker  # noqa: E402
 from scoring.scoring import (  # noqa: E402
     Payee,
+    build_screenshot_prompt,
     build_system_prompt,
     build_tool_spec,
     build_user_prompt,
@@ -92,6 +93,7 @@ def evaluate_case(
     bedrock_client: BedrockLLMClient | None = None,
     api_url: str = "",
     api_limiter: RateLimiter | None = None,
+    legacy: bool = False,
 ) -> dict[str, Any]:
     from scoring.scoring import precheck
 
@@ -120,14 +122,22 @@ def evaluate_case(
             if not img_path.is_file():
                 raise FileNotFoundError(f"找不到截圖：{img_path}，請先執行 python eval/generate_shots.py")
             b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
-            ai = bedrock_client.analyze_screenshots(
-                build_user_prompt(payee.name, payee.account, amount, memo, 1),
-                [f"data:image/png;base64,{b64}"],
-                system=build_system_prompt(rules),
-                tool=build_tool_spec(rules),
-            )
-            kept, _dropped = verify_hits(ai.get("hits") or [], ai.get("transcript"))
-            hit_ids = [h["id"] for h in kept][:12]
+            if legacy:
+                # v0.1 基準：舊的單一文字 prompt、JSON 文字解析、不做引用驗證
+                ai = bedrock_client.analyze_screenshots(
+                    build_screenshot_prompt(rules, payee.name, payee.account, amount, memo, 1),
+                    [f"data:image/png;base64,{b64}"],
+                )
+                hit_ids = [h["id"] for h in (ai.get("hits") or [])][:10]
+            else:
+                ai = bedrock_client.analyze_screenshots(
+                    build_user_prompt(payee.name, payee.account, amount, memo, 1),
+                    [f"data:image/png;base64,{b64}"],
+                    system=build_system_prompt(rules),
+                    tool=build_tool_spec(rules),
+                )
+                kept, _dropped = verify_hits(ai.get("hits") or [], ai.get("transcript"))
+                hit_ids = [h["id"] for h in kept][:12]
             urls = ai.get("urls") or []
             legit_cnt = len(ai.get("legit_signals") or [])
         else:
@@ -270,6 +280,8 @@ def main() -> None:
     parser.add_argument("--shots-dir", default=str(SHOTS_DIR), help="截圖資料夾（預設 eval/screenshots）")
     parser.add_argument("--out", default="", help="輸出檔名前綴，例如 eval/report_165（預設 eval/report 與 eval/results）")
     parser.add_argument("--title", default="轉帳守門員模擬測試集評估報告", help="報告標題")
+    parser.add_argument("--rules", default="", help="改用指定的規則檔（例如 v0.1 基準用的舊版 fraud_rules.json）")
+    parser.add_argument("--legacy", action="store_true", help="bedrock 模式使用 v0.1 舊 prompt（基準對照用）")
     args = parser.parse_args()
 
     SHOTS_DIR = Path(args.shots_dir)
@@ -285,7 +297,7 @@ def main() -> None:
 
     data = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
     cases = data["cases"][: args.limit] if args.limit > 0 else data["cases"]
-    rules = load_rules()
+    rules = load_rules(args.rules) if args.rules else load_rules()
     checker = URLChecker.from_env()
 
     bedrock_client = None
@@ -311,6 +323,7 @@ def main() -> None:
                 bedrock_client=bedrock_client,
                 api_url=args.api_url.strip(),
                 api_limiter=api_limiter,
+                legacy=args.legacy,
             )
         except Exception as exc:  # noqa: BLE001
             # 單筆失敗（例如 API 回 400／逾時）不中斷整體評估；保守視為「未攔下」，並在報告中標示

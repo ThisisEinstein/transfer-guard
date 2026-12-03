@@ -129,7 +129,7 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 
 ## 6. 驗收情境與實測指標
 
-`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **26 項單元測試必須全綠**：
+`tests/` 下 **44 項單元測試必須全綠**（`test_scoring.py`、`test_backend.py`、`test_v02.py`）。核心驗收情境：
 
 | 情境 | 預期 |
 |---|---|
@@ -141,29 +141,40 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 | 網拍客服 5,000（警示帳戶），快問快答全否 | 高 85 |
 | 任何截圖含對 AI 下指令的文字 | 高（命中 G8） |
 
-執行測試：`python -m unittest discover tests`（v0.2 共 44 項）
+執行測試：`python -m unittest discover tests`
 
 評估指令（CloudShell，嚴守 <= 1 RPS）：
 ```bash
 API=https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com
+# 自製 40 筆（截圖已 commit，CloudShell 無 Pillow 也能跑）
+python3 eval/run_eval.py --mode api --api-url $API --interval 1.2 --shots-dir eval/screenshots_40 --out eval/report_v02
 # 165 改編測試集（線上 v0.2）
 python3 eval/run_eval.py --mode api --api-url $API --interval 1.2 --dataset eval/dataset_165.json --shots-dir eval/screenshots_165 --out eval/report_165 --title '165 改編測試集評估報告（v0.2）'
 # v0.1 基準（直接呼叫 Bedrock，用舊 prompt 與舊規則，不影響線上服務）
 BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5 python3 eval/run_eval.py --mode bedrock --legacy --rules eval/rules_v01.json --interval 1.2 --dataset eval/dataset_165.json --shots-dir eval/screenshots_165 --out eval/report_165_v01
 ```
 
-**40 筆模擬測試集真實 Bedrock 實測結果（詳見 `eval/report.md`）：**
-- 測試集：20 筆詐騙（8 大樣態 + 2 筆 `G8`）＋ 20 筆正常交易（100% 模擬虛構）
-- Recall：**100.0% (20/20)**｜高風險直接暫緩率：**100.0%**｜FPR：**5.0% (1/20)**｜Precision：**95.2%**｜Accuracy：**97.5% (39/40)**｜平均耗時：**5733.7 ms**
-- 唯一誤報：`L16`（健身房課程「續約」誤觸 `C1`）
+**真實 Bedrock 實測結果（2026/12/03，線上 v0.2）：**
+
+| 測試集 | 版本 | Recall | FPR | Precision | Accuracy | 平均耗時 | 報告 |
+|---|---|---|---|---|---|---|---|
+| 自製 40 筆（20 詐騙含 2 筆 G8＋20 正常） | v0.1 | 100% (20/20) | 5.0% (1/20) | 95.2% | 97.5% | 5733.7 ms | `eval/report.md` |
+| 自製 40 筆 | v0.2 | 100% (20/20) | 0% (0/20) | 100% | 100% | 7684.0 ms | `eval/report_v02.md` |
+| 165 改編 76 筆（52 詐騙＋24 易誤判正常） | v0.1 | 100% (52/52) | 16.7% (4/24) | 92.9% | 94.7% | 4296.4 ms | `eval/report_165_v01.md` |
+| 165 改編 76 筆 | v0.2 | 100% (52/52) | 0% (0/24) | 100% | 100% | 8386.0 ms | `eval/report_165.md` |
+
+- 詐騙案兩版都 100% 判為高風險；v0.2 修掉的是誤報：v0.1 的 L16（健身房續約）、N01（健身房續約）、N02（已通話確認的親友借錢）、N12（政府繳費通知）、N18（公司健檢費用）。
+- 樣態歸類一致率（165 改編集）：v0.1 25/52 → v0.2 37/52。不影響攔截，165 本身的分類也會重疊。
+- 限制：測試集與規則都由團隊撰寫，有循環驗證的風險；v0.2 因為先轉錄再判斷，耗時多約 2–4 秒。
 
 ## 7. 進度與待辦
 
 - [x] 後端 `/analyze` 與全套 API：Bedrock Converse API 讀圖（`us.anthropic.claude-sonnet-5-5`）、`build_screenshot_prompt()` 與 `evaluate_signals()`、`bbox` + IoU 紅框定位、JSON 容錯重試與 `<= 1 RPS` 限流。
 - [x] 前端串接後端 API 並由 Lambda 同源託管，保留「本機模擬 Fallback」開關。
 - [x] 40 張全虛構測試集真實 AWS Bedrock 端到端評估完成，數據記錄於 `eval/report.md`。
-- [x] 已整合人工下載的真實 165 涉詐網站 CSV（`data/165_scam_urls.csv`，去重 105,893 筆真實網域＋4 筆示範網域合計 `url_count: 105,897`）並加入 `URLChecker.from_env()` 記憶體快取（待於 AWS CloudShell 同步更新 Lambda 部署）。
-- [ ] （選做）評估 DynamoDB 案件持久化、Textract 座標或 SNS 通知；評估是否處理 `L16` 誤報。
+- [x] v0.2：165 真實案例庫（56 則）、165 改編測試集（76 筆）、6 項新特徵與假貸款樣態、tool use＋prompt 快取＋引用驗證；已部署上線（`/health` 顯示 `rules_version: 0.2.0`），兩套測試集 v0.1／v0.2 對照評估完成。
+- [x] 已整合人工下載的真實 165 涉詐網站 CSV（`data/165_scam_urls.csv`，去重 105,893 筆真實網域＋4 筆示範網域合計 `url_count: 105,897`）並加入 `URLChecker.from_env()` 記憶體快取，已部署（`url_count: 105897`）。
+- [ ] （選做）評估 DynamoDB 案件持久化、Textract 座標或 SNS 通知。
 - [ ] （12/4 17:30 死線）完成一頁橫式 PDF 簡報與 3 分鐘內 Demo 影片。
 
 ## 8. 協作慣例

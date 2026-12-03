@@ -1,6 +1,6 @@
 # 轉帳守門員 Transfer Guard — 團隊交接與接續開發指南
 
-> 更新時間：2026/12/03 18:28（距離 **12/4 17:30 交件** 約 23 小時）
+> 更新時間：2026/12/03 22:20（距離 **12/4 17:30 交件** 約 19 小時）
 > **安全提醒**：本文件不含任何 AWS 憑證、Access Code 或真實個資；AWS 環境將於 **12/4（五）21:00** 自動關閉並清空資料，任何修改請隨時推回 GitHub。
 
 ---
@@ -15,22 +15,23 @@
 * **IAM Role**：`transfer-guard-lambda-role`（最小權限：`AWSLambdaBasicExecutionRole` + `bedrock:InvokeModel` + `textract:DetectDocumentText`）
 * **AWS Lambda**：`transfer-guard-api`（Python 3.12、512 MB、30 秒、`BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5`、`BEDROCK_MIN_INTERVAL_SEC=1.15`）
 * **HTTP API Gateway**：`transfer-guard-http-api`（已設定 CORS，直接作為前後端統一入口）
+* **目前線上狀態**：已同步 `bbox` + 標準 IoU 紅框合併版本；尚未接 DynamoDB（`storage: memory`）與真實 165 CSV（`url_count: 4`）。
 
 ### 3. GitHub 程式碼完成狀態（`ThisisEinstein/transfer-guard` `main`）
-* `backend/`：完整 Lambda 後端（`/health`、`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`、`/cases/{id}`），含 Bedrock `converse` 適配器（已移除 Claude Sonnet 5.5 停用的 `temperature` 參數、加入 JSON 未跳脫引號修復與失敗自動重試 1 次）、<= 1 RPS 限流、圖片座標 `[0, 1]` 正規化、原圖不保存設計，以及本機開發伺服器 `backend/local_server.py`。
-* `prototype/index.html`：支援同源直接連線 AWS 後端、一鍵切換「本機模擬 Fallback」保命開關，並將同一對話氣泡重疊的紅框合併為單一外框與水平排列編號。
+* `backend/`：完整 Lambda 後端（`/`、`/health`、`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`、`/cases/{id}`），含 Bedrock `converse` 適配器（**已移除 `us.anthropic.claude-sonnet-5-5` 停用的 `temperature` 參數**、加入 JSON 未跳脫引號修復與失敗自動重試 1 次）、`<= 1 RPS` 限流、圖片座標 `[0, 1]` 正規化、原圖不保存設計，以及本機開發伺服器 `backend/local_server.py`。
+* `prototype/index.html`：支援同源直接連線 AWS 後端、一鍵切換「本機模擬 Fallback」保命開關，並將同一對話氣泡重疊的 `bbox: [x1, y1, x2, y2]` 紅框以標準 IoU 合併為單一外框與水平排列編號。
 * `eval/`：40 筆全虛構測試集（20 詐騙含 8 大樣態與 2 筆 Prompt Injection `G8` + 20 正常交易）、Pillow 截圖生成器 `eval/generate_shots.py`（含 2 張現場 Demo 專用圖 `eval/demo_shots/`）、限速評估腳本 `eval/run_eval.py`（支援 `--mode dry-run / bedrock / api`）。
+* **40 張真實 Bedrock 端到端實測已完成**（報告已存於 `eval/report.md`）：
+  * **Recall 100.0% (20/20)**、**高風險直接暫緩率 100.0%**、**FPR 5.0% (1/20)**、**Precision 95.2%**、**Accuracy 97.5% (39/40)**、平均耗時 **5733.7 ms（5.73 秒）**。
+  * 唯一誤報：`L16`（健身房課程「續約」誤觸 `C1` 導致 80 分高風險）。
 * `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
-* `tests/test_backend.py`：後端與測試集自動化測試（與 `tests/test_scoring.py` 合計 25 項單元測試全部通過）。
-
-### 4. 已知待處理事項（接手優先看這裡）
-* **紅框已改用 `[x1, y1, x2, y2]`（`bbox`）與標準 IoU 合併**：修正先前 LLM 把 `h` 當 `y2` 造成紅框跨氣泡拉長的錯位問題；若欲取得更精準的逐行文字方框，可於 Lambda 環境變數開啟 `ENABLE_TEXTRACT=true` 實測 Textract 中文定位效果。
+* `tests/`：`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **25 項單元測試全部通過**。
 
 ---
 
-## 二、先同步最新修正到 AWS Lambda（30 秒）
+## 二、更新 AWS Lambda 的標準同步指令（約 30 秒）
 
-最新一版修復了「紅框重疊／裁切」並新增 `eval/run_eval.py --mode api`。接手的隊友進 **AWS CloudShell**（或有權限的終端機）貼這幾行即可同步線上環境：
+後續若有更新 `data/165_scam_urls.csv`、後端程式碼或 `prototype/index.html`，進入 **AWS CloudShell**（或有權限的終端機）執行以下指令即可同步線上環境：
 
 ```bash
 cd ~/transfer-guard
@@ -43,35 +44,33 @@ aws lambda update-function-code --region us-east-1 --function-name transfer-guar
 
 ## 三、下一步要做什麼？（依優先序）
 
-### 1. 跑出 40 張截圖的真實 Bedrock 評估數據（約 2 分鐘，簡報最關鍵數字）
-**完全不需要本機放 AWS 憑證或裝 `boto3`**，直接打線上 API 跑（內建 1.2 秒間隔，遵守 ≤ 1 RPS）：
+### 1. 載入真實 165 官方涉詐網站 CSV（約 5 分鐘）
+目前後端 `url_count` 是內建的 4 個虛構網域：
+1. 人工到政府資料開放平臺下載 CSV（嚴禁寫爬蟲）：`https://data.gov.tw/dataset/176455`
+2. 存成 `transfer-guard/data/165_scam_urls.csv`
+3. 重跑 `python3 deploy/package_lambda.py` 並執行 `aws lambda update-function-code ...`（腳本會自動把 CSV 包進 Lambda，不需額外開 S3）。
 
+### 2. （選做加分，視時間決定）案件持久化 / 精準紅框 / 守護人真實通知 / `L16` 評估
+* **DynamoDB 案件持久化**（讓手機端送出的高風險案件，另一台電腦開「銀行端」也能即時看到不消失）：建立只含 Partition Key `id (String)` 的表，加上 Lambda 讀寫權限並設定環境變數 `CASES_TABLE=<表名>`。
+* **Amazon Textract 精準實線紅框**（1 行開關，Role 已附權限）：
+  ```bash
+  aws lambda update-function-configuration --region us-east-1 --function-name transfer-guard-api \
+    --environment 'Variables={LLM_PROVIDER=bedrock,BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5,BEDROCK_MIN_INTERVAL_SEC=1.15,ENABLE_TEXTRACT=true}'
+  ```
+* **SNS 守護人通知**：建立 SNS Topic 訂閱隊友測試信箱，設定 `SNS_TOPIC_ARN=<ARN>`。
+* **`L16` 誤報評估**：確認是否維持現狀（於簡報誠實說明 5% FPR）或僅微調 prompt（不動 `rules/fraud_rules.json` 權重與門檻）。
+
+### 3. 準備交件三寶（12/4 17:30 死線）
+* **3 分鐘內 Demo 影片**：流程建議「長期往來（媽媽）無感放行 → 上傳全新 `DEMO_ECOMMERCE.png` 或 `DEMO_PROMPT_INJECTION.png` 即時 Bedrock 判讀＋紅框＋抓出 `G8` → 高風險暫緩＋守護人通知 → 銀行端案件卡＋AI 關懷話術＋標記回饋」。
+* **一頁橫式 PDF 簡報**：痛點、AWS Serverless 架構、四大亮點（可解釋規則、樣態下限防稀釋、防 Prompt Injection `G8`、原圖不落地隱私）、40 張測試集實測數據、華南銀行落地價值。
+* **GitHub 網址與現場 Live Demo 演練**：網路不穩時直接點右上角狀態膠囊切「本機模擬 Fallback」。
+
+### 附錄：重跑 40 張評估腳本指令（已完成一次，供修改後重測用）
 ```bash
 git pull origin main
 python eval/generate_shots.py
 # 先測 3 張確認雲端正常
 python eval/run_eval.py --mode api --api-url https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com --interval 1.2 --limit 3
-# 跑完整 40 張（約 55 秒）
+# 跑完整 40 張（約 55 秒，嚴守 <= 1 RPS）
 python eval/run_eval.py --mode api --api-url https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com --interval 1.2
 ```
-跑完打開 `eval/report.md`，檢視真實 **Recall（偵測率）、FPR（誤報率）、Precision、平均耗時**，有漏抓再微調 prompt（記得同步 `scoring/scoring.py` 與 `prototype/index.html`）並 push 上 GitHub。
-
-### 2. 載入真實 165 官方涉詐網站 CSV（約 5 分鐘）
-目前後端 `url_count` 是內建的 4 個虛構網域：
-1. 人工到政府資料開放平臺下載 CSV（不可寫爬蟲）：`https://data.gov.tw/dataset/176455`
-2. 存成 `transfer-guard/data/165_scam_urls.csv`
-3. 重跑 `python3 deploy/package_lambda.py` 並執行 `aws lambda update-function-code ...`（腳本會自動把 CSV 包進 Lambda，不需額外開 S3）。
-
-### 3. （選做加分，有時間再接）精準紅框 / 案件持久化 / 守護人真實通知
-* **Amazon Textract 精準實線紅框**（最快，1 行開關，Role 已附權限）：
-  ```bash
-  aws lambda update-function-configuration --region us-east-1 --function-name transfer-guard-api \
-    --environment 'Variables={LLM_PROVIDER=bedrock,BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5,BEDROCK_MIN_INTERVAL_SEC=1.15,ENABLE_TEXTRACT=true}'
-  ```
-* **DynamoDB 案件持久化**（讓手機端送出的高風險案件，另一台電腦開「銀行端」也能即時看到不消失）：建立只含 Partition Key `id (String)` 的表，加上 Lambda 讀寫權限並設定環境變數 `CASES_TABLE=<表名>`。
-* **SNS 守護人通知**：建立 SNS Topic 訂閱隊友測試信箱，設定 `SNS_TOPIC_ARN=<ARN>`。
-
-### 4. 更新 `README.md` 與準備交件三寶（明天 12/4 13:30–17:00，死線 17:30）
-* **3 分鐘內 Demo 影片**：流程建議「長期往來（媽媽）無感放行 → 上傳全新 `DEMO_ECOMMERCE.png` 或 `DEMO_PROMPT_INJECTION.png` 即時 Bedrock 判讀＋紅框＋抓出 `G8` → 高風險暫緩＋守護人通知 → 銀行端案件卡＋AI 關懷話術＋標記回饋」。
-* **一頁橫式 PDF 簡報**：痛點、AWS Serverless 架構、四大亮點（可解釋規則、樣態下限防稀釋、防 Prompt Injection `G8`、原圖不落地隱私）、40 張測試集實測數據、華南銀行落地價值。
-* **現場 Live Demo 演練（17:30–19:30 全隊到場）**：測試網路不穩時直接點右上角狀態膠囊切「本機模擬 Fallback」。

@@ -13,19 +13,41 @@
 
 - **只能用模擬資料。** 不得使用或上傳真實個資、客戶或交易資料。Demo 截圖必須是自製的虛構對話。
 - **不得 commit 任何憑證**，包括 AWS Access Key、API Token、資料庫密碼、Kiro 兌換碼、AWS 環境 access code。一律用環境變數，`.env` 已列入 `.gitignore`。
-- AWS 資源只能用於本專案。禁止挖礦、壓力測試、**大量網路爬取**。不要對 165 網站寫爬蟲。
-- 控制 LLM 呼叫頻率，只啟用需要的模型。服務與儲存都要設存取限制，不得公開存取。
+- AWS 資源只能用於本專案。禁止挖礦、壓力測試、**大量網路爬取**。不要對 165 網站寫爬蟲（只能人工下載政府開放資料 CSV）。
+- 控制 LLM 呼叫頻率（Bedrock 嚴格 `<= 1 RPS`），只啟用需要的模型。服務與儲存都要設存取限制，不得公開存取（嚴禁公開 S3 Bucket／全開 EC2／公開 RDS）。
 - AWS 環境在 **2026/12/4（五）21:00（臺灣時間）自動關閉，資料不保留**，所有程式碼要隨時推到 GitHub。
 - 交件期限是 **12/4 17:30**，要交 3 分鐘以內的 Demo 影片、GitHub 網址、一頁橫式 PDF 簡報。
 
-## 3. 現況（repo 結構）
+## 3. 現況（repo 結構與前端運作模式）
 
-```
-prototype/index.html   單檔手機版原型（HTML + CSS + JS，無外部依賴，字型除外）
-rules/fraud_rules.json 評分規則的單一事實來源：參數、交易／帳戶規則、34 項特徵、9 種樣態
-scoring/scoring.py     Python 評分引擎（只用標準函式庫，可直接放進 Lambda）
-tests/test_scoring.py  驗收情境（unittest）
-docs/fraud-rules.md    規則的研究依據與來源
+```text
+AGENTS.md              給 AI 開發助手的說明（Kiro 自動讀取；CLAUDE.md 指向它）
+CLAUDE.md              Claude Code 入口（指向 AGENTS.md）
+README.md              專案說明、實測數據與快速開始
+prototype/index.html   單檔手機版介面（HTML + CSS + JS，已由 Lambda 同源託管）
+rules/fraud_rules.json 評分規則單一事實來源：參數、交易／帳戶規則、34 項特徵、9 種樣態
+scoring/scoring.py     Python 評分引擎（只用標準函式庫，直接用於 Lambda）
+backend/
+  lambda_handler.py    Lambda 入口（同時提供 HTML 頁面與 REST/HTTP API 路由）
+  service.py           核心服務邏輯與 Bedrock 推論串接
+  llm_client.py        Bedrock Converse API 適配器（限流、JSON 修復重試）與 mock 模式
+  url_checker.py       涉詐網址比對（支援載入 data/165_scam_urls.csv）
+  storage.py           案件儲存層（memory / 選用 DynamoDB）
+  aws_extras.py        選用 AWS 整合（Textract / DynamoDB / SNS）
+  local_server.py      本機開發伺服器
+eval/
+  dataset.json         40 筆全虛構測試集（20 詐騙 + 20 正常）
+  generate_shots.py    Pillow 截圖生成器（含 eval/demo_shots/）
+  run_eval.py          自動化評估腳本（支援 dry-run / bedrock / api）
+  report.md            40 筆真實 Bedrock 端到端實測報告
+deploy/                打包腳本 package_lambda.py、SAM 範本 template.yaml、DEPLOY.md
+scripts/               Bedrock 檢查腳本 check_bedrock.py
+tests/
+  test_scoring.py      評分引擎驗收測試
+  test_backend.py      後端 API 與測試集測試
+docs/
+  fraud-rules.md       規則的研究依據與來源
+  handoff.md           團隊交接與接續開發指南
 ```
 
 `prototype/index.html` 的重點：
@@ -33,9 +55,9 @@ docs/fraud-rules.md    規則的研究依據與來源
 - `precheck()`：交易與帳戶規則，並判斷是否觸發檢查。
 - `evalHits()`：把勾到的特徵轉成命中的樣態和樣態下限。
 - `finalize()`：算出總分與等級。
-- `analyze()`：AI 代理人流程，依序是讀截圖、查涉詐網址、比對收款帳戶、比對樣態、檢索案例、計分。每一步都會記到 `S.trace`。
-- 截圖判讀目前用的是 `window.claude.use('sample')`，**只有在 Claude 的 artifact 環境才能用**。在其他地方打開會自動進入模擬模式，只能分析內建的示範截圖。移到 AWS 後要改成呼叫後端 API（見第 5 節）。
-- 收款帳戶資料、銀行端歷史紀錄、類似案例、涉詐網域清單都是模擬或示意內容，頁面上已經標示。
+- `analyze()`：預設優先呼叫同源後端 API（`/precheck`、`/analyze`、`/analyze-quiz`、`/talk`、`/cases`），經 AWS Lambda 串接 Amazon Bedrock 即時判讀；右上角狀態膠囊支援一鍵切換為「本機模擬 Fallback」，離線直接開啟 HTML 時亦可自動降級使用內建示範流程。
+- 截圖紅框定位已改用正規化 `bbox: [x1, y1, x2, y2]` 座標，前端以標準 IoU 合併同一對話氣泡的重疊框並水平排列編號。
+- 收款帳戶資料、銀行端歷史紀錄、類似案例、預設涉詐網域清單都是模擬或示意內容，頁面上已經標示。
 
 ## 4. 評分邏輯（不可擅自改變的設計原則）
 
@@ -52,35 +74,45 @@ docs/fraud-rules.md    規則的研究依據與來源
 
 **規則要同步改三個地方：** `rules/fraud_rules.json`、`scoring/scoring.py`（若邏輯有變）、`prototype/index.html` 裡的 `SIG`／`PATS`／`P`。改完一定要跑測試。權重和門檻是初始值，除非使用者要求，不要自行調整。
 
-## 5. 目標架構（移到 AWS 開發環境）
+## 5. 已部署 AWS 架構與 API 規格（`us-east-1`）
 
+```text
+手機 / 瀏覽器（prototype/index.html，由 Lambda 同源託管）
+   │ HTTPS
+HTTP API Gateway（transfer-guard-http-api）
+   │
+AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
+   ├─ Amazon Bedrock：us.anthropic.claude-sonnet-5-5（Converse API，<= 1 RPS）
+   ├─ 165 涉詐網站 CSV：由 deploy/package_lambda.py 直接打進部署包（免開 S3；目前預設 url_count: 4）
+   ├─ 案件儲存：目前 storage: memory（可選接 DynamoDB）
+   └─ 選用擴充：Textract（ENABLE_TEXTRACT=true）、DynamoDB（CASES_TABLE）、SNS（SNS_TOPIC_ARN）
 ```
-手機網頁（prototype 改寫，或 S3／Amplify 靜態託管）
-   │  HTTPS
-API Gateway ── Lambda (Python, scoring/)
-                 ├─ Bedrock：多模態模型讀截圖 → 特徵 JSON（prompt 見 build_screenshot_prompt）
-                 ├─ Textract（選用）：上傳截圖的文字座標 → 紅框位置
-                 ├─ DynamoDB：模擬的收款帳戶資料、案件紀錄、守護人設定
-                 ├─ S3：165 涉詐網站 CSV（政府開放資料，人工下載後上傳）
-                 └─ SNS（選用）：守護人通知
-```
 
-建議的 API（前端照這個介面改寫 `analyze()`）：
+- **線上正式網址（零設定直開）**：`https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com/`
+- **IAM Role**：`transfer-guard-lambda-role`（最小權限：`AWSLambdaBasicExecutionRole` + `bedrock:InvokeModel` + `textract:DetectDocumentText`）
 
-| Method | Path | 輸入 | 輸出 |
+已實作路由（`backend/lambda_handler.py`）：
+
+| Method | Path | 輸入 | 輸出 / 說明 |
 |---|---|---|---|
+| GET | `/`（及 `/index.html`、`/prototype`） | — | 回傳 `prototype/index.html`（同源託管前端） |
+| GET | `/health` | — | 回傳服務健康狀態、模型 ID、`storage` 與 `url_count` |
 | POST | `/precheck` | payee_id, amount, memo | txn, acct, reasons, trigger |
-| POST | `/analyze` | payee_id, amount, memo, images[]（base64） | hits, patterns, score, level, trace[], summary |
+| POST | `/analyze` | payee_id, amount, memo, images[]（base64） | hits, patterns, score, level, trace[], summary, case |
 | POST | `/analyze-quiz` | payee_id, amount, answers | 同上 |
+| POST | `/talk` | case / hits / patterns / level 等上下文 | 生成銀行行員關懷話術 |
 | GET | `/cases` | — | 案件列表與儀表板 KPI |
+| POST | `/cases` | 案件欄位 | 新增案件紀錄 |
 | PATCH | `/cases/{id}` | status（確認詐騙／誤報／已關懷放行） | 更新後的案件 |
 
-注意事項：
-- Bedrock 的 model ID 依環境內實際開放的模型為準，請先到主控台的 Model access 確認，不要寫死不存在的 ID。
-- Region 以 AWS 環境實際指定的為準（邀請連結是 us-east-1）。
-- 把 LLM 呼叫包成一層 adapter（例如 `llm_client.py`），方便替換，也方便在本機用假資料跑。
+**Bedrock 重要實作限制（修改 `backend/llm_client.py` 前必讀）：**
+- 目前鎖定模型為 **`us.anthropic.claude-sonnet-5-5`**（透過 `bedrock-runtime` `converse` API 呼叫）。
+- **該模型停用 `temperature` 參數（傳入會報錯），請勿加回 `inferenceConfig.temperature`。**
+- 必須維持 `BEDROCK_MIN_INTERVAL_SEC=1.15`（嚴格 `<= 1 RPS`），並保留 JSON 未跳脫引號容錯修復與失敗自動重試 1 次機制。
 
-## 6. 驗收情境（tests/test_scoring.py 必須全綠）
+## 6. 驗收情境與實測指標
+
+`tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **25 項單元測試必須全綠**：
 
 | 情境 | 預期 |
 |---|---|
@@ -90,18 +122,23 @@ API Gateway ── Lambda (Python, scoring/)
 | Amy 100,000＋投資群組截圖＋涉詐網址 | 高 88 |
 | 監管帳戶 200,000，快問快答只有「自稱機關」為是 | 中 58 |
 | 網拍客服 5,000（警示帳戶），快問快答全否 | 高 85 |
-| 任何截圖含對 AI 下指令的文字 | 高 |
+| 任何截圖含對 AI 下指令的文字 | 高（命中 G8） |
 
-執行：`python -m unittest discover tests`
+執行測試：`python -m unittest discover tests`
 
-## 7. 待辦（依優先序）
+**40 筆模擬測試集真實 Bedrock 實測結果（詳見 `eval/report.md`）：**
+- 測試集：20 筆詐騙（8 大樣態 + 2 筆 `G8`）＋ 20 筆正常交易（100% 模擬虛構）
+- Recall：**100.0% (20/20)**｜高風險直接暫緩率：**100.0%**｜FPR：**5.0% (1/20)**｜Precision：**95.2%**｜Accuracy：**97.5% (39/40)**｜平均耗時：**5733.7 ms**
+- 唯一誤報：`L16`（健身房課程「續約」誤觸 `C1`）
 
-1. 後端 `/analyze`：Bedrock 讀圖，配合 `build_screenshot_prompt()` 和 `evaluate_signals()`。
-2. 前端改為呼叫後端 API，保留模擬模式當作 fallback。
-3. 測試集：自製 20 張詐騙、20 張正常的虛構截圖，算出偵測率和誤報率，作為簡報數字。必須註明是模擬資料。
-4. 載入真實的 165 涉詐網站 CSV（由人手動下載）。
-5. 上傳截圖的紅框改用 Textract 座標。
-6. 守護人通知改接 SNS（選用）。
+## 7. 進度與待辦
+
+- [x] 後端 `/analyze` 與全套 API：Bedrock Converse API 讀圖（`us.anthropic.claude-sonnet-5-5`）、`build_screenshot_prompt()` 與 `evaluate_signals()`、`bbox` + IoU 紅框定位、JSON 容錯重試與 `<= 1 RPS` 限流。
+- [x] 前端串接後端 API 並由 Lambda 同源託管，保留「本機模擬 Fallback」開關。
+- [x] 40 張全虛構測試集真實 AWS Bedrock 端到端評估完成，數據記錄於 `eval/report.md`。
+- [ ] 載入人工下載的真實 165 涉詐網站 CSV（`data/165_scam_urls.csv`）並更新 Lambda。
+- [ ] （選做）評估 DynamoDB 案件持久化、Textract 座標或 SNS 通知；評估是否處理 `L16` 誤報。
+- [ ] （12/4 17:30 死線）完成一頁橫式 PDF 簡報與 3 分鐘內 Demo 影片。
 
 ## 8. 協作慣例
 

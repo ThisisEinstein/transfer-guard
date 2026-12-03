@@ -110,6 +110,16 @@ ul.why{padding-left:20px;margin:6px 0}
 .kpi span{font-size:13px;color:var(--mute)}
 .kpi.hl{background:var(--ink);color:var(--card)}
 .kpi.hl span{color:inherit;opacity:.75}
+.kpi.warn{border:1px solid color-mix(in srgb,var(--hi) 35%,transparent);background:color-mix(in srgb,var(--hi) 9%,var(--sub))}
+.bmeta{font-size:13px;color:var(--mute);margin:8px 0 2px;line-height:1.5}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--sub);color:var(--ink)}
+.tag.hi{background:color-mix(in srgb,var(--hi) 14%,transparent);color:var(--hi);font-weight:600}
+.tag.ai{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.formula{background:var(--sub);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0;color:var(--mute)}
+.formula b{color:var(--ink)}
+.fb{border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px;background:var(--sub);color:var(--ink)}
+.fb.fp{background:color-mix(in srgb,var(--mid) 15%,transparent)}
 .cols{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid var(--line)}
 .cols div{flex:1;background:light-dark(#c7cad0,#4a4e55);border-radius:3px 3px 0 0;display:flex;align-items:flex-end;overflow:hidden}
 .cols i{display:block;width:100%;background:var(--acc)}
@@ -317,7 +327,7 @@ function seed(){let s=20261204;const r=()=>(s=s*16807%2147483647)/2147483647;con
   // 兩天前的待處理案件應已結案：照高風險的處置比例重抽（舊版全部改成誤報，會把精確度灌低）
   if(st==='待處理'&&d>2)st=pick(['確認詐騙','自行取消','誤報'],[.45/.9,.25/.9,.2/.9]);
   const score=lv==='低'?10+Math.floor(r()*29):lv==='中'?40+Math.floor(r()*30):70+Math.floor(r()*30);
-  out.push({id:'s'+out.length,ts,amt,level:lv,score,up:r()<.45,type,status:st,payee:'（模擬）',demo:false,guard:lv==='高'&&r()<.55?'自動':''})}}
+  out.push({id:'s'+out.length,ts,amt,level:lv,score,up:r()<.45,acctClean:r()<.65,type,status:st,payee:'（模擬）',demo:false,guard:lv==='高'&&r()<.55?'自動':''})}}
  return out}
 function load(){let mine=[];try{mine=JSON.parse(localStorage.getItem('atg-ev')||'[]')}catch(e){}EV=seed().concat(mine)}
 function save(){try{localStorage.setItem('atg-ev',JSON.stringify(EV.filter(e=>e.demo)))}catch(e){}}
@@ -498,8 +508,8 @@ async function drawShot(key){try{await document.fonts.ready}catch(e){}const sh=S
 
 /* ---------- 完成一筆 ---------- */
 function complete(status){clearInterval(S.timer);const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt,r=S.res,pre=S.pre;
- const item={id:'d'+Date.now(),ts:Date.now(),amt,level:pre&&pre.trigger?(r?r.level:'低'):'未觸發',score:r?r.score:0,up:!!(r&&r.src==='截圖'),type:r?r.type:'無明顯詐騙',status,payee:p.name,acct:p.acct,demo:true,guard:r?r.guard:'',
-  ev:r?{src:r.src,subs:[pre.txn,pre.acct,r.c],sum:r.ai?r.ai.summary:'',flags:r.flags.map(f=>({q:f.quote,r:f.reason,t:f.tool})),qwhy:r.qwhy,pats:r.pats.map(x=>x.n+(x.lv==='hi'?'（高危）':'（可疑）')),reasons:pre.tr.concat(pre.ac,r.up)}:null};
+ const item={id:'d'+Date.now(),ts:Date.now(),amt,level:pre&&pre.trigger?(r?r.level:'低'):'未觸發',score:r?r.score:0,up:!!(r&&r.src==='截圖'),acctClean:!!(pre&&pre.acct<60),type:r?r.type:'無明顯詐騙',status,payee:p.name,acct:p.acct,demo:true,guard:r?r.guard:'',
+  ev:r?{src:r.src,subs:[pre.txn,pre.acct,r.c],weighted:r.weighted,floor:r.floor,sum:r.ai?r.ai.summary:'',flags:r.flags.map(f=>({id:f.id||'',q:f.quote,r:f.reason,t:f.tool})),qwhy:r.qwhy,pats:r.pats.map(x=>x.n+(x.lv==='hi'?'（高危）':'（可疑）')),reasons:pre.tr.concat(pre.ac,r.up)}:null};
  EV.push(item);save();
  if(API.base&&!API.forceSim&&item.level!=='未觸發'){apiFetch('/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)}).catch(()=>{})}
  if(status==='放行'||status==='警告後放行')S.ledger.push({ts:Date.now(),amt});S.done=status;S.view='done';render()}
@@ -591,41 +601,67 @@ function vDone(){const m={放行:'轉帳已送出',警告後放行:'轉帳已送
 
 /* ---------- 銀行端：儀表板與案件卡 ---------- */
 let per=7;
+function _isAiSaved(e){return(e.status==='自行取消'||e.status==='確認詐騙')&&!!e.up&&(e.ev&&Array.isArray(e.ev.subs)?e.ev.subs[1]<60:!!e.acctClean)}
+function _caseTags(e){const tags=[],flags=(e.ev&&e.ev.flags)||[];
+ if(flags.some(f=>f.id==='G8'||(f.r&&f.r.indexOf('AI 下指令')>=0)))tags.push({t:'提示注入 G8',c:'hi'});
+ if(flags.some(f=>f.t||f.id==='U1'))tags.push({t:'165 涉詐網域',c:'hi'});
+ if(_isAiSaved(e)||(e.ev&&Array.isArray(e.ev.subs)&&e.ev.subs[1]<60&&e.level!=='低'&&e.up))tags.push({t:'帳戶正常・AI 補位',c:'ai'});
+ return tags}
+function _caseRow(e){const tags=_caseTags(e);
+ return'<button class="ev" data-act="open" data-id="'+e.id+'"><div class="top"><span>'+md(e.ts)+' '+hm(e.ts)+'　'+esc(e.payee)+'</span><span class="amt2">'+fmt(e.amt)+'</span></div>'+
+  '<span class="small mute">'+e.level+'風險 '+e.score+' 分　'+esc(e.type)+'　</span><span class="st'+(e.status==='待處理'?' p':'')+'">'+esc(e.status)+'</span>'+(e.demo?' <span class="st">Demo</span>':'')+
+  (tags.length?'<div class="tags">'+tags.map(x=>'<span class="tag '+x.c+'">'+esc(x.t)+'</span>').join('')+'</div>':'')+'</button>'}
 function vBank(){if(S.caseId){const e=EV.find(x=>x.id===S.caseId);if(e)return vCase(e);S.caseId=''}
  const from=new Date();from.setHours(0,0,0,0);const start=from.getTime()-(per-1)*864e5;
  const ev=EV.filter(e=>e.ts>=start&&e.level!=='未觸發'),N=ev.length;const c=f=>ev.filter(f).length;
  const blocked=ev.filter(e=>e.status==='自行取消'||e.status==='確認詐騙'),conf=c(e=>e.status==='確認詐騙'),fp=c(e=>e.status==='誤報');
+ const blockedAmt=blocked.reduce((a,e)=>a+e.amt,0),aiSaved=blocked.filter(_isAiSaved),aiSavedAmt=aiSaved.reduce((a,e)=>a+e.amt,0);
+ const aiPct=blocked.length?Math.round(aiSaved.length/blocked.length*100):0;
+ const hiCnt=c(e=>e.level==='高'),upPct=N?Math.round(c(e=>e.up)/N*100):0,guardCnt=c(e=>e.guard);
  const days=[];for(let i=0;i<per;i++){const t=start+i*864e5,k=dk(t);const d=ev.filter(e=>dk(e.ts)===k);days.push({t,n:d.length,b:d.filter(e=>e.status==='自行取消'||e.status==='確認詐騙').length})}
  const mx=Math.max(1,...days.map(d=>d.n));const ty={};ev.filter(e=>e.type!=='無明顯詐騙'&&e.level!=='低').forEach(e=>ty[e.type]=(ty[e.type]||0)+1);const tyl=Object.entries(ty).sort((a,b)=>b[1]-a[1]),tmx=Math.max(1,...tyl.map(t=>t[1]));
- const all=EV.filter(e=>e.level!=='未觸發').sort((a,b)=>b.ts-a.ts),pend=all.filter(e=>e.status==='待處理'),recent=pend.concat(all.filter(e=>e.status!=='待處理').slice(0,8));
- return'<h1>'+per+' 天內攔下 '+blocked.length+' 筆可疑轉帳</h1><p class="small mute">保護金額 '+fmt(blocked.reduce((a,e)=>a+e.amt,0))+'。歷史資料為模擬，你在本頁的 Demo 操作會即時加入。</p>'+
+ const lvRank=l=>l==='高'?2:l==='中'?1:0;
+ const all=EV.filter(e=>e.level!=='未觸發').sort((a,b)=>b.ts-a.ts);
+ const pend=all.filter(e=>e.status==='待處理').sort((a,b)=>(lvRank(b.level)-lvRank(a.level))||((b.demo?1:0)-(a.demo?1:0))||(b.amt-a.amt)||(b.ts-a.ts));
+ const pendAmt=pend.reduce((a,e)=>a+e.amt,0),recent=all.filter(e=>e.status!=='待處理').slice(0,8);
+ return'<h1>'+per+' 天內攔下 '+blocked.length+' 筆可疑轉帳</h1><p class="small mute">保護金額 '+fmt(blockedAmt)+'。歷史資料為模擬，你在本頁的 Demo 操作會即時加入。</p>'+
  '<div class="seg2" style="margin:8px 0 12px">'+[7,30].map(d=>'<button class="'+(per===d?'on':'')+'" data-act="per" data-v="'+d+'">近 '+d+' 天</button>').join('')+'</div>'+
- '<div class="kpis"><div class="kpi hl"><b>'+fmt(blocked.reduce((a,e)=>a+e.amt,0))+'</b><span>攔下金額（取消＋確認詐騙）</span></div><div class="kpi"><b>'+N+'</b><span>觸發安心檢查</span></div>'+
- '<div class="kpi"><b>'+(N?Math.round(c(e=>e.up)/N*100):0)+'%</b><span>截圖上傳率</span></div><div class="kpi"><b>'+c(e=>e.level==='高')+'</b><span>高風險暫緩</span></div>'+
- '<div class="kpi"><b>'+c(e=>e.guard)+'</b><span>通知守護人</span></div><div class="kpi"><b>'+conf+'</b><span>行員確認為詐騙</span></div>'+
- '<div class="kpi"><b>'+(conf+fp?Math.round(conf/(conf+fp)*100):0)+'%</b><span>行員標記精確度（確認詐騙 ÷ 確認＋誤報）</span></div><div class="kpi"><b>'+pend.length+'</b><span>待行員處理</span></div></div>'+
- '<h2>AI 判讀離線實測（v0.2，真實 Bedrock）</h2><div class="panel small"><b>165 改編測試集 76 筆</b>：攔下詐騙 52/52（100%），誤報 0/24（0%）；v0.1 舊版誤報 4/24（16.7%）。<br><b>自製測試集 40 筆</b>（含 2 筆提示注入）：攔下 20/20，誤報 0/20；v0.1 舊版誤報 1/20。<br><span class="mute">測試對話皆為團隊自製的虛構截圖，詐騙對話改編自 165 公開案例；完整報告見 GitHub 的 eval/report_165.md。上方 KPI 為模擬營運資料，與此實測無關。</span></div>'+
- '<h2>待處理與最近案件</h2><p class="small mute">點案件開啟案件卡：AI 證據、關懷話術、標記結果。</p>'+recent.map(e=>'<button class="ev" data-act="open" data-id="'+e.id+'"><div class="top"><span>'+md(e.ts)+' '+hm(e.ts)+'　'+esc(e.payee)+'</span><span class="amt2">'+fmt(e.amt)+'</span></div>'+
-  '<span class="small mute">'+e.level+'風險 '+e.score+' 分　'+esc(e.type)+'　</span><span class="st'+(e.status==='待處理'?' p':'')+'">'+esc(e.status)+'</span>'+(e.demo?' <span class="st">Demo</span>':'')+'</button>').join('')+
+ '<div class="kpis"><div class="kpi hl"><b>'+fmt(blockedAmt)+'</b><span>保護金額（攔下 '+blocked.length+' 筆）</span></div>'+
+ '<div class="kpi'+(pend.length?' warn':'')+'"><b>'+pend.length+' 筆</b><span>'+(pend.length?'待行員處理 '+fmt(pendAmt):'目前無積壓案件')+'</span></div>'+
+ '<div class="kpi"><b>'+(conf+fp?Math.round(conf/(conf+fp)*100)+'%':'—')+'</b><span>精確度（確認詐騙 '+conf+'・誤報 '+fp+'）</span></div>'+
+ '<div class="kpi"><b>'+aiPct+'%</b><span>帳戶正常、靠 AI 對話救回 '+fmt(aiSavedAmt)+'</span></div></div>'+
+ '<p class="bmeta">觸發安心檢查 '+N+' 筆・高風險暫緩 '+hiCnt+' 筆・截圖上傳率 '+upPct+'%・通知守護人 '+guardCnt+' 筆</p>'+
+ '<h2>待處理急件（'+pend.length+'）</h2>'+(pend.length?pend.map(_caseRow).join(''):'<p class="small mute">目前沒有待行員處理的暫緩案件。</p>')+
+ '<h2>最近已結案案件</h2><p class="small mute">點案件開啟案件卡：AI 證據、計分依據、關懷話術與標記結果。</p>'+recent.map(_caseRow).join('')+
  '<h2>每日觸發與攔下</h2><div class="cols">'+days.map(d=>'<div style="height:'+(d.n/mx*100)+'%" title="'+md(d.t)+'：觸發 '+d.n+'，攔下 '+d.b+'"><i style="height:'+(d.n?d.b/d.n*100:0)+'%"></i></div>').join('')+'</div>'+
  '<div class="axis"><span>'+md(days[0].t)+'</span><span>灰：觸發　橘：攔下</span><span>'+md(days[per-1].t)+'</span></div>'+
  '<h2>中高風險的詐騙類型</h2>'+(tyl.length?tyl.map(t=>'<div class="hb"><span>'+esc(t[0])+'</span><div class="track"><i style="width:'+(t[1]/tmx*100)+'%"></i></div><span class="n" style="text-align:right">'+t[1]+'</span></div>').join(''):'<p class="small mute">這段期間沒有中高風險案件。</p>')+
+ '<details style="margin-top:14px"><summary class="small mute">查看 AI 判讀離線實測基準（v0.2 真實 Bedrock，與上方模擬營運 KPI 無關）</summary><div class="panel small" style="margin-top:8px"><b>165 改編測試集 76 筆</b>：攔下詐騙 52/52（100%），誤報 0/24（0%）；v0.1 舊版誤報 4/24（16.7%）。<br><b>自製測試集 40 筆</b>（含 2 筆提示注入）：攔下 20/20，誤報 0/20；v0.1 舊版誤報 1/20。<br><span class="mute">測試對話皆為團隊自製的虛構截圖，詐騙對話改編自 165 公開案例；完整報告見 GitHub 的 eval/report_165.md。</span></div></details>'+
  '<button class="link" data-act="clear">清除 Demo 紀錄</button>'}
-function vCase(e){const d=e.ev,tk=TALK[e.type]||TALK['其他'],talk=e.talk||{open:OPEN,qs:tk[0],close:tk[1]};
+function vCase(e){const d=e.ev,tk=TALK[e.type]||TALK['其他'],talk=e.talk||{open:OPEN,qs:tk[0],close:tk[1]},tags=_caseTags(e);
  let h='<button class="link" style="width:auto;text-align:left" data-act="close">← 回儀表板</button><h1>案件卡</h1><p class="small mute">'+md(e.ts)+' '+hm(e.ts)+'　客戶轉給 '+esc(e.payee)+(e.acct?'（'+esc(e.acct)+'）':'')+'</p>'+
  '<div class="banner lv-'+e.level+'" style="margin-top:10px"><span class="small">'+e.level+'風險 '+e.score+' 分　'+esc(e.type)+'</span><b>'+fmt(e.amt)+'　'+esc(e.status)+'</b></div>';
+ if(tags.length)h+='<div class="tags" style="margin-top:8px">'+tags.map(x=>'<span class="tag '+x.c+'">'+esc(x.t)+'</span>').join('')+'</div>';
  if(e.guard)h+='<p class="small" style="margin:8px 0 0">已通知客戶的守護人（'+e.guard+'）。</p>';
- if(d){h+='<h2>AI 證據摘要</h2><div class="bars">'+bar('交易',d.subs[0])+bar('收款帳戶',d.subs[1])+bar('對話內容',d.subs[2])+'</div>'+(d.sum?'<div class="panel">'+esc(d.sum)+'</div>':'')+
+ if(d){const wScore=typeof d.weighted==='number'?d.weighted:Math.round(P.w.txn*d.subs[0]+P.w.acct*d.subs[1]+P.w.cnt*d.subs[2]);
+  const fNote=(typeof d.floor==='number'&&d.floor>wScore&&e.score===d.floor)?'三維加權 <b>'+wScore+'</b> 分，命中高危／可疑樣態採樣態下限 → <b>'+e.score+' 分</b>':(e.score>wScore?'三維加權 <b>'+wScore+'</b> 分，依收款帳戶／樣態規則上調 → <b>'+e.score+' 分</b>':'三維加權 <b>'+wScore+'</b> 分（交易×'+P.w.txn+'＋帳戶×'+P.w.acct+'＋對話×'+P.w.cnt+'）→ <b>'+e.score+' 分</b>');
+  h+='<h2>AI 證據摘要</h2><div class="bars">'+bar('交易',d.subs[0])+bar('收款帳戶',d.subs[1])+bar('對話內容',d.subs[2])+'</div>'+
+  '<div class="formula">'+fNote+'</div>'+(d.sum?'<div class="panel">'+esc(d.sum)+'</div>':'')+
   ((d.pats||[]).length?'<p class="small" style="margin:8px 0 0"><b>命中樣態：</b>'+d.pats.map(esc).join('、')+'</p>':'')+
   (d.reasons.length?'<ul class="why">'+d.reasons.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')+
-  d.flags.map((f,i)=>'<div class="flag"><span class="num">'+(i+1)+'</span><div><q>'+esc(f.q)+'</q>'+(f.t?'<span class="tool">工具查詢</span>':'')+'<br><span class="small">'+esc(f.r)+'</span></div></div>').join('')+
+  d.flags.map((f,i)=>'<div class="flag"><span class="num">'+(i+1)+'</span><div><q>'+esc(f.q)+'</q>'+(f.t?'<span class="tool">工具查詢</span>':'')+'<br><span class="small">'+esc(f.r)+(f.id?' <span class="mute">['+esc(f.id)+']</span>':'')+'</span></div></div>').join('')+
   (d.qwhy||[]).map(w=>'<div class="flag"><span class="num">?</span><div class="small">快問快答：'+esc(w)+'</div></div>').join('')+
   '<p class="small mute">對話依據：'+esc(d.src)+'。原始截圖未保存，只保留 AI 萃取的證據。</p>'}
  else h+='<p class="small mute" style="margin-top:12px">模擬的歷史案件，沒有詳細證據。</p>';
+ const hitIds=d&&d.flags&&d.flags.length?[...new Set(d.flags.map(f=>f.id).filter(Boolean))].join('、'):'';
+ const fbHtml=e.status==='確認詐騙'?'<div class="fb">已標記為<b>確認詐騙</b>，已即時計入儀表板保護金額與精確度。</div>':
+  e.status==='誤報'?'<div class="fb fp">已標記為<b>誤報</b>，已更新精確度'+(hitIds?'並記錄命中特徵（<b>'+esc(hitIds)+'</b>）供規則團隊檢視反例。':'並回饋規則檢視清單。')+'</div>':
+  e.status==='已關懷放行'?'<div class="fb">已標記為<b>已關懷放行</b>，不計入攔阻金額。</div>':
+  '<p class="small mute">標記結果會即時回饋到儀表板的保護金額與精確度，也是日後調整規則的依據。</p>';
  h+='<h2>關懷話術</h2><div class="script"><p>'+esc(talk.open)+'</p><ol>'+talk.qs.map(q=>'<li>'+esc(q)+'</li>').join('')+'</ol><p style="margin:0">'+esc(talk.close)+'</p></div>'+
  '<p class="small mute">'+(e.talk?'依本案證據由 AI 產生。':'依詐騙類型套用範本。')+'語氣是關心而不是質問，降低客戶反感。</p>'+
  ((samp||(API.base&&!API.forceSim))&&d?'<button class="btn alt" data-act="talk" data-id="'+e.id+'">依本案證據產生個人化話術（AI）</button>':'')+
- '<h2>標記結果</h2><div class="acts">'+['確認詐騙','誤報','已關懷放行'].map(s=>'<button class="'+(e.status===s?'on':'')+'" data-act="lab" data-id="'+e.id+'" data-s="'+s+'">'+s+'</button>').join('')+'</div><p class="small mute">標記結果會回饋到儀表板的精確度，也是日後調整規則的依據。</p>';
+ '<h2>標記結果</h2><div class="acts">'+['確認詐騙','誤報','已關懷放行'].map(s=>'<button class="'+(e.status===s?'on':'')+'" data-act="lab" data-id="'+e.id+'" data-s="'+s+'">'+s+'</button>').join('')+'</div>'+fbHtml;
  return h}
 async function aiTalk(e){const b=$('[data-act=talk]');if(b){b.disabled=true;b.textContent='產生中…'}
  try{

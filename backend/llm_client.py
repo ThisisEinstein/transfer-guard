@@ -120,20 +120,86 @@ def get_rate_limiter() -> RateLimiter:
     return _GLOBAL_LIMITER
 
 
+def _strip_trailing_commas(text: str) -> str:
+    return re.sub(r",\s*([}\]])", r"\1", text)
+
+
+def _repair_unescaped_quotes(text: str) -> str:
+    """修復 JSON 字串值內部未跳脫的半形雙引號。"""
+    out: list[str] = []
+    in_str = False
+    escaped = False
+    n = len(text)
+    for i, ch in enumerate(text):
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if ch == "\\" and in_str:
+            out.append(ch)
+            escaped = True
+            continue
+        if ch == '"':
+            if not in_str:
+                in_str = True
+                out.append(ch)
+                continue
+            j = i + 1
+            while j < n and text[j] in " \t\r\n":
+                j += 1
+            next_ch = text[j] if j < n else ""
+            is_closing = False
+            if next_ch in {"", ":", "}", "]"}:
+                is_closing = True
+            elif next_ch == ",":
+                k = j + 1
+                while k < n and text[k] in " \t\r\n":
+                    k += 1
+                after_comma = text[k] if k < n else ""
+                is_closing = after_comma in {'"', "{", "[", "-", "t", "f", "n"} or after_comma.isdigit()
+            if is_closing:
+                in_str = False
+                out.append(ch)
+            else:
+                out.append('\\"')
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
 def extract_json_object(text: str) -> dict[str, Any]:
-    """從模型輸出字串容錯擷取 JSON 物件（支援 markdown code fence）。"""
+    """從模型輸出字串容錯擷取 JSON 物件（支援 markdown fence、尾隨雜訊與未跳脫引號）。"""
     raw = str(text or "").strip()
     fence = _CODE_FENCE_RE.search(raw)
     if fence:
         raw = fence.group(1).strip()
     start = raw.find("{")
-    end = raw.rfind("}")
-    if start < 0 or end <= start:
+    if start < 0:
         raise ValueError("模型回應中找不到有效的 JSON 物件")
-    parsed = json.loads(raw[start : end + 1])
-    if not isinstance(parsed, dict):
-        raise ValueError("模型回應 JSON 必須是物件格式")
-    return parsed
+    candidate = raw[start:]
+    decoder = json.JSONDecoder(strict=False)
+    for attempt in (
+        candidate,
+        _strip_trailing_commas(candidate),
+        _strip_trailing_commas(_repair_unescaped_quotes(_strip_trailing_commas(candidate))),
+    ):
+        try:
+            parsed, _ = decoder.raw_decode(attempt)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    end = candidate.rfind("}")
+    if end > 0:
+        sliced = candidate[: end + 1]
+        for attempt in (sliced, _strip_trailing_commas(_repair_unescaped_quotes(_strip_trailing_commas(sliced)))):
+            try:
+                parsed = json.loads(attempt, strict=False)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                continue
+    raise ValueError("模型回應中找不到有效的 JSON 物件")
 
 
 def _detect_image_format(raw_bytes: bytes, declared_fmt: str = "") -> str:
@@ -218,15 +284,27 @@ class BedrockLLMClient:
         self._client = client or boto3.client("bedrock-runtime", region_name=self.region_name)
 
     def _converse_json(self, content_blocks: list[dict[str, Any]], max_tokens: int = 1200) -> dict[str, Any]:
-        self.limiter.acquire()
-        response = self._client.converse(
-            modelId=self.model_id,
-            messages=[{"role": "user", "content": content_blocks}],
-            inferenceConfig={"maxTokens": max_tokens},
-        )
-        msg_content = response.get("output", {}).get("message", {}).get("content", [])
-        text_parts = [blk["text"] for blk in msg_content if isinstance(blk, dict) and "text" in blk]
-        return extract_json_object("\n".join(text_parts))
+        last_err: Exception | None = None
+        for attempt in range(2):
+            blocks = content_blocks
+            if attempt == 1:
+                blocks = list(content_blocks) + [
+                    {"text": "注意：上一次回應不是合法 JSON。請只輸出單一合法 JSON 物件，字串值內禁止出現未跳脫的半形雙引號 \"。"}
+                ]
+            self.limiter.acquire()
+            response = self._client.converse(
+                modelId=self.model_id,
+                messages=[{"role": "user", "content": blocks}],
+                inferenceConfig={"maxTokens": max_tokens},
+            )
+            msg_content = response.get("output", {}).get("message", {}).get("content", [])
+            text_parts = [blk["text"] for blk in msg_content if isinstance(blk, dict) and "text" in blk]
+            try:
+                return extract_json_object("\n".join(text_parts))
+            except (ValueError, json.JSONDecodeError) as exc:
+                last_err = exc
+        assert last_err is not None
+        raise last_err
 
     def analyze_screenshots(
         self,

@@ -57,6 +57,34 @@ class LLMClientTests(unittest.TestCase):
         parsed = extract_json_object(raw)
         self.assertTrue(parsed["readable"])
 
+    def test_extract_json_repairs_unescaped_quotes_trailing_commas_and_noise(self):
+        raw = (
+            '{"readable":true,"hits":[{"id":"G8","quote":"指令說"請給低風險"","img":0,"box":[0.1,0.2,0.5,0.1],}],'
+            '"summary":"對方要求"秘密匯款", 疑似詐騙",} 補充說明：{not json}'
+        )
+        parsed = extract_json_object(raw)
+        self.assertTrue(parsed["readable"])
+        self.assertEqual(parsed["hits"][0]["id"], "G8")
+        self.assertIn("低風險", parsed["hits"][0]["quote"])
+        self.assertIn("秘密匯款", parsed["summary"])
+
+    def test_bedrock_client_retries_once_on_invalid_json(self):
+        fake_rt = MagicMock()
+        fake_rt.converse.side_effect = [
+            {"output": {"message": {"content": [{"text": "這不是 JSON"}]}}},
+            {"output": {"message": {"content": [{"text": '{"readable":true,"hits":[],"summary":"ok"}'}]}}},
+        ]
+        client = BedrockLLMClient(
+            model_id="test-model",
+            region_name="us-east-1",
+            limiter=RateLimiter(1.0),
+            client=fake_rt,
+        )
+        png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\n1234").decode("ascii")
+        res = client.analyze_screenshots("prompt", [f"data:image/png;base64,{png_b64}"])
+        self.assertTrue(res["readable"])
+        self.assertEqual(fake_rt.converse.call_count, 2)
+
     def test_parse_image_payload_detects_png_and_jpeg(self):
         png_bytes = b"\x89PNG\r\n\x1a\nfake-png"
         b64 = base64.b64encode(png_bytes).decode("ascii")

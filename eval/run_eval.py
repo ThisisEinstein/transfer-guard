@@ -181,7 +181,9 @@ def build_summary(results: list[dict[str, Any]], mode: str, model_id: str) -> di
         if total_fraud
         else 0.0
     )
-    avg_latency = sum(r["latency_ms"] for r in results) / len(results) if results else 0.0
+    ok_results = [r for r in results if not r.get("error")]
+    avg_latency = sum(r["latency_ms"] for r in ok_results) / len(ok_results) if ok_results else 0.0
+    errors = len(results) - len(ok_results)
 
     by_cat: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "correct": 0})
     for r in results:
@@ -205,6 +207,7 @@ def build_summary(results: list[dict[str, Any]], mode: str, model_id: str) -> di
         "fpr_pct": round(fpr, 1),
         "accuracy_pct": round(acc, 1),
         "avg_latency_ms": round(avg_latency, 1),
+        "errors": errors,
         "by_category": dict(by_cat),
     }
 
@@ -228,6 +231,7 @@ def format_report(summary: dict[str, Any], results: list[dict[str, Any]]) -> str
         f"| 精確度（Precision） | **{summary['precision_pct']}%** | 攔下案件中確實為詐騙之比例 |",
         f"| 整體準確率（Accuracy） | **{summary['accuracy_pct']}%** | 全體正確分類比例 |",
         f"| 平均單筆處理時間 | **{summary['avg_latency_ms']} ms** | 含規則引擎計分與推論 |",
+        f"| API 錯誤筆數 | **{summary.get('errors', 0)}** | 錯誤一律保守計為「未攔下」 |",
         "",
         "## 各類別命中情形",
         "",
@@ -298,19 +302,45 @@ def main() -> None:
 
     results: list[dict[str, Any]] = []
     for idx, case in enumerate(cases, start=1):
-        res = evaluate_case(
-            case,
-            rules,
-            checker,
-            args.mode,
-            bedrock_client=bedrock_client,
-            api_url=args.api_url.strip(),
-            api_limiter=api_limiter,
-        )
+        try:
+            res = evaluate_case(
+                case,
+                rules,
+                checker,
+                args.mode,
+                bedrock_client=bedrock_client,
+                api_url=args.api_url.strip(),
+                api_limiter=api_limiter,
+            )
+        except Exception as exc:  # noqa: BLE001
+            # 單筆失敗（例如 API 回 400／逾時）不中斷整體評估；保守視為「未攔下」，並在報告中標示
+            detail = str(exc)
+            if hasattr(exc, "read"):
+                try:
+                    detail += " " + exc.read().decode("utf-8", "ignore")[:200]
+                except Exception:  # noqa: BLE001
+                    pass
+            res = {
+                "id": case["id"],
+                "source_case": case.get("source_case", ""),
+                "category": case["category"],
+                "is_fraud": bool(case["is_fraud"]),
+                "expected_min_level": case["expected_min_level"],
+                "score": 0,
+                "level": "錯誤",
+                "scam_type": "錯誤：" + detail[:80].replace("|", "/"),
+                "predicted_fraud": False,
+                "correct_flag": not bool(case["is_fraud"]),
+                "hit_ids": [],
+                "matched_urls": [],
+                "latency_ms": 0.0,
+                "error": True,
+            }
         results.append(res)
         print(
             f"[{idx}/{len(cases)}] {res['id']} ({res['category']}) -> "
-            f"{res['score']}分 {res['level']}風險 | {'OK' if res['correct_flag'] else 'MISS'}"
+            f"{res['score']}分 {res['level']}風險 | {'OK' if res['correct_flag'] else 'MISS'}",
+            flush=True,
         )
 
     summary = build_summary(results, args.mode, model_id)

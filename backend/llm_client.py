@@ -247,6 +247,9 @@ def _normalize_ai_result(data: dict[str, Any]) -> dict[str, Any]:
             "quote": str(h.get("quote", ""))[:40],
             "img": int(h.get("img", 0)) if isinstance(h.get("img"), (int, float)) else 0,
         }
+        bbox = h.get("bbox")
+        if isinstance(bbox, list) and len(bbox) == 4:
+            item["bbox"] = bbox
         box = h.get("box")
         if isinstance(box, list) and len(box) == 4:
             item["box"] = box

@@ -23,10 +23,8 @@
 * `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
 * `tests/test_backend.py`：後端與測試集自動化測試（與 `tests/test_scoring.py` 合計 25 項單元測試全部通過）。
 
-### 4. 已知待處理問題（接手優先看這裡）
-* **自行上傳截圖的紅框位置仍不準確**：內建示範截圖（`SHOTS`）會依 canvas 排版計算精準紅框，但自行上傳的新截圖目前仰賴 LLM 估計 `box` 比例座標，實測位置仍有偏移／不精準。建議後續優先處理：
-  * **解法 A（推薦）**：於 Lambda 環境變數開啟 `ENABLE_TEXTRACT=true`（IAM Role 已預先附上 `textract:DetectDocumentText` 權限），由 Amazon Textract 抓取精準文字座標；若要更精準也可檢查 `backend/aws_extras.py` 的中文字串比對邏輯（Textract 對中文支援度請先單張實測確認）。
-  * **解法 B**：若模型或 OCR 座標仍易偏移，可改為對自行上傳的截圖僅顯示「引文列表與原圖預覽」，或改以文字標籤強調引文。
+### 4. 已知待處理事項（接手優先看這裡）
+* **紅框已改用 `[x1, y1, x2, y2]`（`bbox`）與標準 IoU 合併**：修正先前 LLM 把 `h` 當 `y2` 造成紅框跨氣泡拉長的錯位問題；若欲取得更精準的逐行文字方框，可於 Lambda 環境變數開啟 `ENABLE_TEXTRACT=true` 實測 Textract 中文定位效果。
 
 ---
 

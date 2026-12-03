@@ -81,25 +81,33 @@ def _get_image_dimensions(raw_bytes: bytes) -> tuple[int, int] | None:
     return None
 
 
+def _scale_quad_to_unit(vals: tuple[float, float, float, float], dims: tuple[int, int] | None) -> tuple[float, float, float, float] | None:
+    x1, y1, a, b = vals
+    mx = max(x1, y1, a, b)
+    if mx <= 1.0:
+        return x1, y1, a, b
+    if mx <= 100.0 and (max(x1, a) <= 100.5 and max(y1, b) <= 100.5):
+        return x1 / 100.0, y1 / 100.0, a / 100.0, b / 100.0
+    if dims and dims[0] > 0 and dims[1] > 0:
+        img_w, img_h = dims
+        return x1 / img_w, y1 / img_h, a / img_w, b / img_h
+    return None
+
+
 def _normalize_box(box: Any, dims: tuple[int, int] | None) -> list[float] | None:
-    """將模型輸出的 box（0-1 比例、0-100 百分比或像素座標）統一正規化為 [0, 1] 比例。"""
+    """將模型輸出的 box [x, y, w, h]（0-1 比例、0-100 百分比或像素座標）正規化為 [0, 1]。"""
     if not isinstance(box, (list, tuple)) or len(box) != 4:
         return None
     try:
-        x, y, w, h = (float(v) for v in box)
+        raw = tuple(float(v) for v in box)
     except (TypeError, ValueError):
         return None
-    if w <= 0 or h <= 0:
+    if raw[2] <= 0 or raw[3] <= 0:
         return None
-    mx = max(x, y, w, h)
-    if mx > 1.0:
-        if mx <= 100.0 and (x + w <= 100.5 and y + h <= 100.5):
-            x, y, w, h = x / 100.0, y / 100.0, w / 100.0, h / 100.0
-        elif dims and dims[0] > 0 and dims[1] > 0:
-            img_w, img_h = dims
-            x, y, w, h = x / img_w, y / img_h, w / img_w, h / img_h
-        else:
-            return None
+    scaled = _scale_quad_to_unit(raw, dims)  # type: ignore[arg-type]
+    if scaled is None:
+        return None
+    x, y, w, h = scaled
     x = max(0.0, min(1.0, x))
     y = max(0.0, min(1.0, y))
     w = max(0.0, min(1.0 - x, w))
@@ -107,6 +115,29 @@ def _normalize_box(box: Any, dims: tuple[int, int] | None) -> list[float] | None
     if w <= 0 or h <= 0:
         return None
     return [round(x, 4), round(y, 4), round(w, 4), round(h, 4)]
+
+
+def _normalize_xyxy_to_xywh(bbox: Any, dims: tuple[int, int] | None) -> list[float] | None:
+    """將模型輸出的 bbox [x1, y1, x2, y2] 轉為標準 [x, y, w, h]（0-1 比例）。"""
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+        return None
+    try:
+        raw = tuple(float(v) for v in bbox)
+    except (TypeError, ValueError):
+        return None
+    scaled = _scale_quad_to_unit(raw, dims)  # type: ignore[arg-type]
+    if scaled is None:
+        return None
+    x1, y1, x2, y2 = scaled
+    if x2 > x1 and y2 > y1:
+        x1 = max(0.0, min(1.0, x1))
+        y1 = max(0.0, min(1.0, y1))
+        x2 = max(0.0, min(1.0, x2))
+        y2 = max(0.0, min(1.0, y2))
+        w, h = x2 - x1, y2 - y1
+        if w > 0 and h > 0:
+            return [round(x1, 4), round(y1, 4), round(w, 4), round(h, 4)]
+    return _normalize_box(bbox, dims)
 
 
 def _match_payee_account(payee_account: str, extracted_accounts: list[str]) -> str:
@@ -247,11 +278,15 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
         if used_textract:
             trace.append(_trace_step("Amazon Textract 定位關鍵語句座標", "已取得截圖文字精準方框座標"))
 
-    # 統一正規化所有紅框座標為 [0, 1] 比例，避免像素值導致前端標示消失
+    # 統一正規化所有紅框座標為 [0, 1] 的 [x, y, w, h] 比例（優先採用無歧義的 bbox [x1,y1,x2,y2]）
     for h in hits_with_tools:
-        if h.get("box") is not None:
-            idx = int(h.get("img", 0)) if isinstance(h.get("img"), (int, float)) else 0
-            dims = dims_list[idx] if 0 <= idx < len(dims_list) else (dims_list[0] if dims_list else None)
+        idx = int(h.get("img", 0)) if isinstance(h.get("img"), (int, float)) else 0
+        dims = dims_list[idx] if 0 <= idx < len(dims_list) else (dims_list[0] if dims_list else None)
+        if h.get("box_source") == "textract" and h.get("box") is not None:
+            h["box"] = _normalize_box(h.get("box"), dims)
+        elif h.get("bbox") is not None:
+            h["box"] = _normalize_xyxy_to_xywh(h.get("bbox"), dims)
+        elif h.get("box") is not None:
             h["box"] = _normalize_box(h.get("box"), dims)
 
     # 比對樣態規則與計算分數

@@ -21,7 +21,7 @@ from backend.llm_client import (  # noqa: E402
     extract_json_object,
     parse_image_payload,
 )
-from backend.service import _get_image_dimensions, _normalize_box  # noqa: E402
+from backend.service import _get_image_dimensions, _normalize_box, _normalize_xyxy_to_xywh  # noqa: E402
 from backend.url_checker import URLChecker, extract_host, parse_domains_from_csv  # noqa: E402
 from scoring.scoring import build_screenshot_prompt, load_rules  # noqa: E402
 
@@ -239,9 +239,14 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(_normalize_box([180, 125, 360, 50], (720, 500)), [0.25, 0.25, 0.5, 0.1])
         self.assertEqual(_normalize_box([10, 20, 60, 15], (720, 500)), [0.1, 0.2, 0.6, 0.15])
         self.assertEqual(_normalize_box([0.1, 0.2, 0.5, 0.1], (720, 500)), [0.1, 0.2, 0.5, 0.1])
+        # bbox [x1, y1, x2, y2] 轉 [x, y, w, h]（含比例、百分比與像素）
+        self.assertEqual(_normalize_xyxy_to_xywh([0.14, 0.23, 0.74, 0.38], (720, 636)), [0.14, 0.23, 0.6, 0.15])
+        self.assertEqual(_normalize_xyxy_to_xywh([14, 23, 74, 38], (720, 636)), [0.14, 0.23, 0.6, 0.15])
+        self.assertEqual(_normalize_xyxy_to_xywh([180, 125, 540, 250], (720, 500)), [0.25, 0.25, 0.5, 0.25])
         prompt = build_screenshot_prompt(load_rules(), "Amy", "013", 100000, "", 1)
         self.assertIn("0到1比例", prompt)
-        self.assertIn("對話氣泡", prompt)
+        self.assertIn("bbox", prompt)
+        self.assertIn("單一對話氣泡", prompt)
 
 
 class DatasetIntegrityTests(unittest.TestCase):

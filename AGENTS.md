@@ -25,28 +25,36 @@ AGENTS.md              給 AI 開發助手的說明（Kiro 自動讀取；CLAUDE
 CLAUDE.md              Claude Code 入口（指向 AGENTS.md）
 README.md              專案說明、實測數據與快速開始
 prototype/index.html   單檔手機版介面（HTML + CSS + JS，已由 Lambda 同源託管）
-rules/fraud_rules.json 評分規則單一事實來源：參數、交易／帳戶規則、34 項特徵、9 種樣態
+rules/fraud_rules.json 評分規則單一事實來源（v0.2）：參數、交易／帳戶規則、40 項特徵（含定義與反例）、10 種樣態
 scoring/scoring.py     Python 評分引擎（只用標準函式庫，直接用於 Lambda）
 backend/
   lambda_handler.py    Lambda 入口（同時提供 HTML 頁面與 REST/HTTP API 路由）
   service.py           核心服務邏輯與 Bedrock 推論串接
   llm_client.py        Bedrock Converse API 適配器（限流、JSON 修復重試）與 mock 模式
   url_checker.py       涉詐網址比對（已整合 data/165_scam_urls.csv 並含記憶體快取）
+  case_library.py      165 真實案例庫檢索（同樣態優先、特徵重疊排序），/analyze 回傳 real_cases
   storage.py           案件儲存層（memory / 選用 DynamoDB）
   aws_extras.py        選用 AWS 整合（Textract / DynamoDB / SNS）
   local_server.py      本機開發伺服器
 data/
   165_scam_urls.csv    165 官方開放資料去重網域清單（105,893 筆，純網域無個資）
+  165_cases.json       165 真實案例庫：56 則人工挑選的「各縣市每日案例」，手法摘要自行改寫並附日期、縣市
 eval/
   dataset.json         40 筆全虛構測試集（20 詐騙 + 20 正常）
   generate_shots.py    Pillow 截圖生成器（含 eval/demo_shots/）
   run_eval.py          自動化評估腳本（支援 dry-run / bedrock / api）
-  report.md            40 筆真實 Bedrock 端到端實測報告
+  report.md            40 筆真實 Bedrock 端到端實測報告（v0.1）
+  report_v02.md        同一 40 筆在 v0.2 的實測報告
+  dataset_165.json     165 改編測試集：52 筆依真實案例改編的詐騙對話＋24 筆易誤判的正常對話
+  screenshots_165/     上述 76 張截圖（已 commit，評估時直接使用）
+  report_165.md        165 改編測試集 v0.2 實測報告；report_165_v01.md 為 v0.1 舊 prompt＋舊規則基準
+  rules_v01.json       v0.1 規則快照（只供基準對照）
 deploy/                打包腳本 package_lambda.py、SAM 範本 template.yaml、DEPLOY.md
 scripts/               Bedrock 檢查腳本 check_bedrock.py
 tests/
   test_scoring.py      評分引擎驗收測試
   test_backend.py      後端 API 與測試集測試
+  test_v02.py          v0.2：新特徵／樣態、引用驗證、tool use 與降級、真實案例庫、165 測試集
 docs/
   fraud-rules.md       規則的研究依據與來源
   handoff.md           團隊交接與接續開發指南
@@ -112,6 +120,13 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 - **該模型停用 `temperature` 參數（傳入會報錯），請勿加回 `inferenceConfig.temperature`。**
 - 必須維持 `BEDROCK_MIN_INTERVAL_SEC=1.15`（嚴格 `<= 1 RPS`），並保留 JSON 未跳脫引號容錯修復與失敗自動重試 1 次機制。
 
+**v0.2 判讀流程（`/analyze`）：**
+1. `build_system_prompt(rules)` 放固定規則（安全規則、先轉錄再判斷、每項特徵的定義與「不算」反例），走 Converse 的 `system` 欄位，並加 `cachePoint`（`BEDROCK_PROMPT_CACHE`，預設開；模型回 ValidationException 會自動關掉快取重試）。
+2. `build_user_prompt(...)` 只放交易資訊。
+3. `toolConfig` 以 `build_tool_spec(rules)` 強制呼叫 `report_fraud_evidence`，特徵代號用 enum 限定（`BEDROCK_USE_TOOL`，預設開；tool use 失敗會自動降級回舊的文字 JSON 路徑，服務不中斷）。實際走的路徑寫在 trace（`tool+cache`／`tool`／`text`）。
+4. 模型先回傳逐則 `transcript`，`verify_hits()` 剔除「文字類證據在轉錄中找不到原文」的命中（畫面元素與 G8 保留），剔除項目會寫進 trace 與 `dropped_hits`。
+5. 類似案例由 `case_library.find_similar()` 從 `data/165_cases.json` 檢索，回傳 `real_cases`；找不到時才用 `CASE_EXAMPLES` 示意案例。
+
 ## 6. 驗收情境與實測指標
 
 `tests/test_scoring.py` 與 `tests/test_backend.py` 合計 **26 項單元測試必須全綠**：
@@ -126,7 +141,16 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 | 網拍客服 5,000（警示帳戶），快問快答全否 | 高 85 |
 | 任何截圖含對 AI 下指令的文字 | 高（命中 G8） |
 
-執行測試：`python -m unittest discover tests`
+執行測試：`python -m unittest discover tests`（v0.2 共 44 項）
+
+評估指令（CloudShell，嚴守 <= 1 RPS）：
+```bash
+API=https://fdqhpyffsg.execute-api.us-east-1.amazonaws.com
+# 165 改編測試集（線上 v0.2）
+python3 eval/run_eval.py --mode api --api-url $API --interval 1.2 --dataset eval/dataset_165.json --shots-dir eval/screenshots_165 --out eval/report_165 --title '165 改編測試集評估報告（v0.2）'
+# v0.1 基準（直接呼叫 Bedrock，用舊 prompt 與舊規則，不影響線上服務）
+BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5 python3 eval/run_eval.py --mode bedrock --legacy --rules eval/rules_v01.json --interval 1.2 --dataset eval/dataset_165.json --shots-dir eval/screenshots_165 --out eval/report_165_v01
+```
 
 **40 筆模擬測試集真實 Bedrock 實測結果（詳見 `eval/report.md`）：**
 - 測試集：20 筆詐騙（8 大樣態 + 2 筆 `G8`）＋ 20 筆正常交易（100% 模擬虛構）

@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import struct
 import sys
 import time
 import unittest
@@ -20,8 +21,9 @@ from backend.llm_client import (  # noqa: E402
     extract_json_object,
     parse_image_payload,
 )
+from backend.service import _get_image_dimensions, _normalize_box  # noqa: E402
 from backend.url_checker import URLChecker, extract_host, parse_domains_from_csv  # noqa: E402
-from scoring.scoring import load_rules  # noqa: E402
+from scoring.scoring import build_screenshot_prompt, load_rules  # noqa: E402
 
 
 def _call_api(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
@@ -196,6 +198,21 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertFalse(res["readable"])
         self.assertEqual(res["error_code"], "unreadable")
+
+    def test_root_serves_prototype_html(self):
+        resp = lambda_handler({"requestContext": {"http": {"method": "GET", "path": "/"}}})
+        self.assertEqual(resp["statusCode"], 200)
+        self.assertIn("text/html", resp["headers"]["Content-Type"])
+        self.assertIn("轉帳守門員", resp["body"])
+
+    def test_box_normalization_handles_pixels_and_percentages(self):
+        png_hdr = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 720, 500) + b"\x08\x06\x00\x00\x00"
+        self.assertEqual(_get_image_dimensions(png_hdr), (720, 500))
+        self.assertEqual(_normalize_box([180, 125, 360, 50], (720, 500)), [0.25, 0.25, 0.5, 0.1])
+        self.assertEqual(_normalize_box([10, 20, 60, 15], (720, 500)), [0.1, 0.2, 0.6, 0.15])
+        self.assertEqual(_normalize_box([0.1, 0.2, 0.5, 0.1], (720, 500)), [0.1, 0.2, 0.5, 0.1])
+        prompt = build_screenshot_prompt(load_rules(), "Amy", "013", 100000, "", 1)
+        self.assertIn("0 到 1 的比例", prompt)
 
 
 class DatasetIntegrityTests(unittest.TestCase):

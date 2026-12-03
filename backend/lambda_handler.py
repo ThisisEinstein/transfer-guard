@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+from pathlib import Path
 from typing import Any
 
 from backend.service import (
@@ -15,6 +16,9 @@ from backend.service import (
     handle_patch_case,
     handle_precheck,
 )
+
+PROTOTYPE_HTML = Path(__file__).resolve().parent.parent / "prototype" / "index.html"
+HTML_PATHS = {"/", "/index.html", "/prototype", "/prototype/index.html"}
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -29,6 +33,19 @@ def _response(status_code: int, body: dict[str, Any] | None = None) -> dict[str,
         "statusCode": status_code,
         "headers": dict(CORS_HEADERS),
         "body": json.dumps(body or {}, ensure_ascii=False),
+    }
+
+
+def _html_response() -> dict[str, Any]:
+    if not PROTOTYPE_HTML.is_file():
+        return _response(404, {"error": "找不到 prototype/index.html"})
+    headers = dict(CORS_HEADERS)
+    headers["Content-Type"] = "text/html; charset=utf-8"
+    headers["Cache-Control"] = "no-cache"
+    return {
+        "statusCode": 200,
+        "headers": headers,
+        "body": PROTOTYPE_HTML.read_text(encoding="utf-8"),
     }
 
 
@@ -65,6 +82,8 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
         return _response(204, {})
 
     try:
+        if method == "GET" and path in HTML_PATHS:
+            return _html_response()
         if method == "GET" and path == "/health":
             return _response(200, handle_health())
         if method == "POST" and path == "/precheck":

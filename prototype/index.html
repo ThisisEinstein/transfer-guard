@@ -386,7 +386,11 @@ function boxesIn(im,q){const L=im.layout;if(!L||!q)return[];q=String(q).replace(
    out.push({l:x/L.W*100,t:(l.y-5)/L.H*100,w:w/L.W*100,h:42/L.H*100})});return out}}return[]}
 function locate(flags){flags.forEach(f=>{f.boxes=[];f.at=-1;
  for(let i=0;i<S.imgs.length;i++){const b=boxesIn(S.imgs[i],f.quote);if(b.length){f.at=i;f.boxes=b;return}}
- const i=Number.isInteger(f.img)?f.img:0;if(Array.isArray(f.box)&&f.box.length===4&&S.imgs[i]&&!S.imgs[i].layout){const c=v=>Math.max(0,Math.min(1,+v||0));const[x,y,w,h]=f.box.map(c);if(w>0&&h>0){f.at=i;f.est=f.box_source!=='textract';f.boxes=[{l:x*100,t:y*100,w:Math.min(w,1-x)*100,h:Math.min(h,1-y)*100}]}}})}
+ const i=Number.isInteger(f.img)?f.img:0;if(Array.isArray(f.box)&&f.box.length===4&&S.imgs[i]&&!S.imgs[i].layout){
+  let[x,y,w,h]=f.box.map(v=>+v||0);const mx=Math.max(x,y,w,h);
+  if(mx>1){if(mx<=100&&x+w<=100.5&&y+h<=100.5){x/=100;y/=100;w/=100;h/=100}else if(S.imgs[i].w&&S.imgs[i].h){x/=S.imgs[i].w;y/=S.imgs[i].h;w/=S.imgs[i].w;h/=S.imgs[i].h}}
+  const c=v=>Math.max(0,Math.min(1,v));[x,y,w,h]=[c(x),c(y),c(w),c(h)];
+  if(w>0&&h>0){f.at=i;f.est=f.box_source!=='textract';f.boxes=[{l:x*100,t:y*100,w:Math.min(w,1-x)*100,h:Math.min(h,1-y)*100}]}}})}
 
 async function step(title,fn){const s={title,note:'',st:'run'};S.trace.push(s);paintTrace();await wait(250);try{s.note=await fn()||''}finally{s.st='ok';paintTrace()}}
 function paintTrace(){const el=$('#trace');if(el)el.innerHTML=traceHTML()}
@@ -462,7 +466,7 @@ async function quizRun(){S.view='analyzing';S.trace=[];render();
 /* ---------- 圖片：縮圖與示範截圖 ---------- */
 async function shrink(file){const url=URL.createObjectURL(file);const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});
  const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
- return await new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));blob._w=c.width;blob._h=c.height;return blob}
 function wrapText(x,t,max){const lines=[];let cur='';for(const ch of t){if(cur&&x.measureText(cur+ch).width>max){lines.push(cur);cur=ch}else cur+=ch}if(cur)lines.push(cur);return lines}
 async function drawShot(key){try{await document.fonts.ready}catch(e){}const sh=SHOTS[key],W=720,c=document.createElement('canvas'),x=c.getContext('2d');const F='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
  x.font='28px '+F;const blocks=sh.msgs.map(m=>({m,lines:wrapText(x,m[2],440)}));let H=120;blocks.forEach(b=>H+=b.lines.length*40+40+(b.m[1]?30:0));H+=70;
@@ -663,7 +667,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='amt'){t.value=t.value.replace(/[^\d]/g,'');S.amt=t.value}else if(t.id==='memo')S.memo=t.value});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='pid'){S.pid=t.value;pinfo()}
  else if(t.id==='csv'&&t.files[0])loadCSV(t.files[0]);
- else if(t.id==='file'){for(const f of [...t.files].slice(0,3-S.imgs.length)){try{const blob=await shrink(f);S.imgs.push({blob,url:URL.createObjectURL(blob),demo:''})}catch(err){S.err='有一張圖片讀取失敗，請換一張。'}}render()}});
+ else if(t.id==='file'){for(const f of [...t.files].slice(0,3-S.imgs.length)){try{const blob=await shrink(f);S.imgs.push({blob,url:URL.createObjectURL(blob),demo:'',w:blob._w||0,h:blob._h||0})}catch(err){S.err='有一張圖片讀取失敗，請換一張。'}}render()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='tf')return;e.preventDefault();const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt;if(!p||!amt)return;
  S.pre=precheck(p,amt);if(!S.pre.trigger){S.res=null;complete('放行')}else{S.view='check';render()}});
 

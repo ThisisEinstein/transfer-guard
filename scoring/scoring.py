@@ -193,7 +193,7 @@ def build_screenshot_prompt(rules: dict, payee_name: str, payee_account: str,
         f"{lines}\n"
         "只輸出一個 JSON 物件，不要其他文字：\n"
         '{"readable":true或false,"hits":[{"id":"特徵代號","quote":"截圖中的原文，逐字照抄，20字內","img":第幾張,'
-        '"box":[x,y,w,h]}],"legit_signals":["明確降低疑慮的跡象"],"urls":["截圖中的網址"],"accounts":["截圖中的銀行帳號"],'
+        '"box":[x,y,w,h]（這段文字在該圖的大約位置，0 到 1 的比例，切勿填像素值）}],"legit_signals":["明確降低疑慮的跡象"],"urls":["截圖中的網址"],"accounts":["截圖中的銀行帳號"],'
         '"amount_match":"截圖中的金額或帳號是否與這筆交易一致，一句話","summary":"給使用者看的白話說明，60字內"}\n'
         "寧可多標不要漏標。全部用繁體中文。"
     )

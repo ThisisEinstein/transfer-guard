@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import struct
 from dataclasses import asdict
 from typing import Any
 
@@ -28,6 +29,84 @@ _QUIZ_REASONS = {
 
 def _trace_step(title: str, note: str, status: str = "ok") -> dict[str, str]:
     return {"title": title, "note": note, "status": status}
+
+
+def _get_image_dimensions(raw_bytes: bytes) -> tuple[int, int] | None:
+    """純標準函式庫讀取 PNG / JPEG / GIF / WebP 圖片寬高，失敗回傳 None。"""
+    if len(raw_bytes) >= 24 and raw_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack(">II", raw_bytes[16:24])
+        return (w, h) if w > 0 and h > 0 else None
+    if len(raw_bytes) >= 10 and raw_bytes[:6] in (b"GIF87a", b"GIF89a"):
+        w, h = struct.unpack("<HH", raw_bytes[6:10])
+        return (w, h) if w > 0 and h > 0 else None
+    if len(raw_bytes) >= 30 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        chunk = raw_bytes[12:16]
+        if chunk == b"VP8X":
+            w = 1 + int.from_bytes(raw_bytes[24:27], "little")
+            h = 1 + int.from_bytes(raw_bytes[27:30], "little")
+            return (w, h)
+        if chunk == b"VP8 " and len(raw_bytes) >= 30:
+            w = struct.unpack("<H", raw_bytes[26:28])[0] & 0x3FFF
+            h = struct.unpack("<H", raw_bytes[28:30])[0] & 0x3FFF
+            return (w, h) if w > 0 and h > 0 else None
+        if chunk == b"VP8L" and len(raw_bytes) >= 25:
+            bits = struct.unpack("<I", raw_bytes[21:25])[0]
+            w = (bits & 0x3FFF) + 1
+            h = ((bits >> 14) & 0x3FFF) + 1
+            return (w, h)
+    if raw_bytes.startswith(b"\xff\xd8"):
+        pos = 2
+        n = len(raw_bytes)
+        while pos + 4 <= n:
+            if raw_bytes[pos] != 0xFF:
+                pos += 1
+                continue
+            while pos < n and raw_bytes[pos] == 0xFF:
+                pos += 1
+            if pos >= n:
+                break
+            marker = raw_bytes[pos]
+            pos += 1
+            if marker in (0x00, 0x01, 0xD8, 0xD9) or (0xD0 <= marker <= 0xD7):
+                continue
+            if pos + 2 > n:
+                break
+            seg_len = struct.unpack(">H", raw_bytes[pos : pos + 2])[0]
+            if seg_len < 2 or pos + seg_len > n:
+                break
+            if (0xC0 <= marker <= 0xCF) and marker not in (0xC4, 0xC8, 0xCC) and pos + 7 <= n:
+                h, w = struct.unpack(">HH", raw_bytes[pos + 3 : pos + 7])
+                return (w, h) if w > 0 and h > 0 else None
+            pos += seg_len
+    return None
+
+
+def _normalize_box(box: Any, dims: tuple[int, int] | None) -> list[float] | None:
+    """將模型輸出的 box（0-1 比例、0-100 百分比或像素座標）統一正規化為 [0, 1] 比例。"""
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return None
+    try:
+        x, y, w, h = (float(v) for v in box)
+    except (TypeError, ValueError):
+        return None
+    if w <= 0 or h <= 0:
+        return None
+    mx = max(x, y, w, h)
+    if mx > 1.0:
+        if mx <= 100.0 and (x + w <= 100.5 and y + h <= 100.5):
+            x, y, w, h = x / 100.0, y / 100.0, w / 100.0, h / 100.0
+        elif dims and dims[0] > 0 and dims[1] > 0:
+            img_w, img_h = dims
+            x, y, w, h = x / img_w, y / img_h, w / img_w, h / img_h
+        else:
+            return None
+    x = max(0.0, min(1.0, x))
+    y = max(0.0, min(1.0, y))
+    w = max(0.0, min(1.0 - x, w))
+    h = max(0.0, min(1.0 - y, h))
+    if w <= 0 or h <= 0:
+        return None
+    return [round(x, 4), round(y, 4), round(w, 4), round(h, 4)]
 
 
 def _match_payee_account(payee_account: str, extracted_accounts: list[str]) -> str:
@@ -150,18 +229,30 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
     acct_note = _match_payee_account(payee.account, ai.get("accounts") or [])
     trace.append(_trace_step("比對收款帳戶", f"{acct_note}；帳戶風險 {pre.acct} 分"))
 
-    # Textract 精準座標（僅在有設定 ENABLE_TEXTRACT=true 且非示範圖時嘗試）
-    if images and not demo_keys and os.environ.get("ENABLE_TEXTRACT", "").strip().lower() in {"1", "true", "yes"}:
-        raw_bytes_list: list[bytes] = []
+    # 解析上傳圖片尺寸（供座標正規化與選用 Textract 使用，不保存圖片）
+    raw_bytes_list: list[bytes] = []
+    dims_list: list[tuple[int, int] | None] = []
+    if images and not demo_keys:
         for item in images[:3]:
             try:
                 raw_bytes, _ = parse_image_payload(item)
                 raw_bytes_list.append(raw_bytes)
+                dims_list.append(_get_image_dimensions(raw_bytes))
             except Exception:
-                pass
+                dims_list.append(None)
+
+    # Textract 精準座標（僅在有設定 ENABLE_TEXTRACT=true 且非示範圖時嘗試）
+    if raw_bytes_list and os.environ.get("ENABLE_TEXTRACT", "").strip().lower() in {"1", "true", "yes"}:
         hits_with_tools, used_textract = locate_quotes_with_textract(raw_bytes_list, hits_with_tools)
         if used_textract:
             trace.append(_trace_step("Amazon Textract 定位關鍵語句座標", "已取得截圖文字精準方框座標"))
+
+    # 統一正規化所有紅框座標為 [0, 1] 比例，避免像素值導致前端標示消失
+    for h in hits_with_tools:
+        if h.get("box") is not None:
+            idx = int(h.get("img", 0)) if isinstance(h.get("img"), (int, float)) else 0
+            dims = dims_list[idx] if 0 <= idx < len(dims_list) else (dims_list[0] if dims_list else None)
+            h["box"] = _normalize_box(h.get("box"), dims)
 
     # 比對樣態規則與計算分數
     ev = evaluate_signals(_RULES, [h["id"] for h in hits_with_tools])

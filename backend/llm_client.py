@@ -247,6 +247,8 @@ def _normalize_ai_result(data: dict[str, Any]) -> dict[str, Any]:
             "quote": str(h.get("quote", ""))[:40],
             "img": int(h.get("img", 0)) if isinstance(h.get("img"), (int, float)) else 0,
         }
+        if h.get("evidence") in {"文字", "畫面元素"}:
+            item["evidence"] = h["evidence"]
         bbox = h.get("bbox")
         if isinstance(bbox, list) and len(bbox) == 4:
             item["bbox"] = bbox
@@ -254,8 +256,18 @@ def _normalize_ai_result(data: dict[str, Any]) -> dict[str, Any]:
         if isinstance(box, list) and len(box) == 4:
             item["box"] = box
         hits.append(item)
+    transcript = []
+    for t in data.get("transcript") or []:
+        if isinstance(t, dict) and t.get("text"):
+            transcript.append({
+                "img": int(t.get("img", 0)) if isinstance(t.get("img"), (int, float)) else 0,
+                "speaker": str(t.get("speaker", "")),
+                "text": str(t.get("text", ""))[:200],
+            })
     return {
         "readable": bool(data.get("readable", True)),
+        "channel": str(data.get("channel") or ""),
+        "transcript": transcript,
         "hits": hits,
         "legit_signals": [str(x) for x in (data.get("legit_signals") or []) if x],
         "urls": [str(x) for x in (data.get("urls") or []) if x],
@@ -285,6 +297,63 @@ class BedrockLLMClient:
         self.region_name = (region_name or os.environ.get("AWS_REGION", "us-east-1")).strip() or "us-east-1"
         self.limiter = limiter or get_rate_limiter()
         self._client = client or boto3.client("bedrock-runtime", region_name=self.region_name)
+        # v0.2：預設用 tool use 取得結構化輸出；模型或帳號不支援時自動降級（不影響服務）
+        self.use_tool = os.environ.get("BEDROCK_USE_TOOL", "true").strip().lower() not in {"0", "false", "no"}
+        self.use_cache = os.environ.get("BEDROCK_PROMPT_CACHE", "true").strip().lower() not in {"0", "false", "no"}
+        self.last_path = ""  # 最近一次實際走的路徑：tool+cache / tool / text（寫進 trace 方便除錯）
+
+    @staticmethod
+    def _error_code(exc: Exception) -> str:
+        resp = getattr(exc, "response", None) or {}
+        return str((resp.get("Error") or {}).get("Code") or type(exc).__name__)
+
+    def _converse_tool(
+        self,
+        content_blocks: list[dict[str, Any]],
+        system_text: str,
+        tool_spec: dict[str, Any],
+        max_tokens: int = 3000,
+    ) -> dict[str, Any]:
+        """以 toolChoice 強制模型呼叫指定工具，回傳工具輸入（已是 dict，不需解析 JSON 文字）。"""
+        tool_name = tool_spec["toolSpec"]["name"]
+        last_err: Exception | None = None
+        for attempt in range(2):
+            system_blocks: list[dict[str, Any]] = [{"text": system_text}]
+            if self.use_cache:
+                system_blocks.append({"cachePoint": {"type": "default"}})
+            self.limiter.acquire()
+            try:
+                response = self._client.converse(
+                    modelId=self.model_id,
+                    system=system_blocks,
+                    messages=[{"role": "user", "content": content_blocks}],
+                    toolConfig={"tools": [tool_spec], "toolChoice": {"tool": {"name": tool_name}}},
+                    inferenceConfig={"maxTokens": max_tokens},
+                )
+            except Exception as exc:  # noqa: BLE001
+                code = self._error_code(exc)
+                if code == "ValidationException" and self.use_cache:
+                    # 模型不支援 prompt cache：關掉快取再試一次
+                    self.use_cache = False
+                    last_err = exc
+                    continue
+                raise
+            blocks = response.get("output", {}).get("message", {}).get("content", [])
+            for blk in blocks:
+                if isinstance(blk, dict) and "toolUse" in blk:
+                    data = blk["toolUse"].get("input")
+                    if isinstance(data, dict):
+                        self.last_path = "tool+cache" if self.use_cache else "tool"
+                        return data
+            # 沒有呼叫工具：嘗試從文字中撈 JSON
+            text_parts = [blk["text"] for blk in blocks if isinstance(blk, dict) and "text" in blk]
+            try:
+                self.last_path = "tool(text)"
+                return extract_json_object("\n".join(text_parts))
+            except (ValueError, json.JSONDecodeError) as exc:
+                last_err = exc
+        assert last_err is not None
+        raise last_err
 
     def _converse_json(self, content_blocks: list[dict[str, Any]], max_tokens: int = 1200) -> dict[str, Any]:
         last_err: Exception | None = None
@@ -314,7 +383,14 @@ class BedrockLLMClient:
         prompt: str,
         images: list[str | bytes],
         demo_keys: list[str] | None = None,
+        system: str | None = None,
+        tool: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """讀圖萃取證據。
+
+        給了 system 與 tool 時走 v0.2 路徑（system prompt + tool use，prompt 為交易資訊）；
+        否則走舊的單一文字 prompt + JSON 解析路徑。tool 路徑失敗會自動降級，服務不中斷。
+        """
         del demo_keys  # Bedrock 永遠實際讀圖推論
         if not images:
             raise ValueError("至少需要提供 1 張截圖")
@@ -322,8 +398,24 @@ class BedrockLLMClient:
         for item in images[:3]:
             raw_bytes, fmt = parse_image_payload(item)
             blocks.append({"image": {"format": fmt, "source": {"bytes": raw_bytes}}})
-        blocks.append({"text": prompt})
-        parsed = self._converse_json(blocks, max_tokens=1400)
+        if system and tool and self.use_tool:
+            try:
+                parsed = self._converse_tool(blocks + [{"text": prompt}], system, tool)
+                return _normalize_ai_result(parsed)
+            except Exception as exc:  # noqa: BLE001
+                # tool use 不可用：記下原因後降級為文字 JSON（system 內容併入 prompt）
+                self.use_tool = False
+                self.last_path = f"text(fallback:{self._error_code(exc)})"
+        full_prompt = f"{system}\n\n{prompt}" if system else prompt
+        if system:
+            full_prompt += (
+                "\n只輸出一個 JSON 物件，不要其他文字，欄位：readable, channel, transcript[{img,speaker,text}], "
+                "hits[{id,quote,evidence,img,bbox}], legit_signals[], urls[], accounts[], amount_match, summary。"
+                "字串值內禁止使用半形雙引號（改用全形「」）。"
+            )
+        parsed = self._converse_json(blocks + [{"text": full_prompt}], max_tokens=3000)
+        if not self.last_path.startswith("text"):
+            self.last_path = "text"
         return _normalize_ai_result(parsed)
 
     def generate_talk_script(self, case_info: dict[str, Any]) -> dict[str, Any]:
@@ -357,14 +449,17 @@ class MockLLMClient:
 
     mode = "mock"
     model_id = "mock-simulator"
+    last_path = "mock"
 
     def analyze_screenshots(
         self,
         prompt: str,
         images: list[str | bytes],
         demo_keys: list[str] | None = None,
+        system: str | None = None,
+        tool: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        del prompt
+        del prompt, system, tool
         if demo_keys:
             first_key = demo_keys[0]
             if first_key in MOCK_SHOTS:

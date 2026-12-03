@@ -109,16 +109,23 @@ def render_chat_image(title: str, messages: list[list[str]], out_path: Path) -> 
 
 
 def main() -> None:
-    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    import argparse
+
+    ap = argparse.ArgumentParser(description="把測試集對話渲染成 PNG 截圖")
+    ap.add_argument("--dataset", default=str(DATASET_PATH))
+    ap.add_argument("--out", default=str(OUT_TEST_DIR))
+    args = ap.parse_args()
+    out_dir = Path(args.out)
+    data = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
     for case in data["cases"]:
-        out = OUT_TEST_DIR / f"{case['id']}.png"
+        out = out_dir / f"{case['id']}.png"
         render_chat_image(case["title"], case["messages"], out)
 
     for demo in data.get("demo_cases", []):
         out = OUT_DEMO_DIR / f"{demo['id']}.png"
         render_chat_image(demo["title"], demo["messages"], out)
 
-    print(f"已產生 {len(data['cases'])} 張測試截圖 -> {OUT_TEST_DIR}")
+    print(f"已產生 {len(data['cases'])} 張測試截圖 -> {out_dir}")
     print(f"已產生 {len(data.get('demo_cases', []))} 張 Demo 截圖 -> {OUT_DEMO_DIR}")
 
 

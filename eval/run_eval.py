@@ -29,12 +29,22 @@ sys.path.insert(0, str(ROOT_DIR))
 from backend.llm_client import BedrockLLMClient, RateLimiter  # noqa: E402
 from backend.local_server import load_dotenv  # noqa: E402
 from backend.url_checker import URLChecker  # noqa: E402
-from scoring.scoring import Payee, build_screenshot_prompt, evaluate_signals, final_score, load_rules  # noqa: E402
+from scoring.scoring import (  # noqa: E402
+    Payee,
+    build_system_prompt,
+    build_tool_spec,
+    build_user_prompt,
+    evaluate_signals,
+    final_score,
+    load_rules,
+    verify_hits,
+)
 
 DATASET_PATH = ROOT_DIR / "eval" / "dataset.json"
 SHOTS_DIR = ROOT_DIR / "eval" / "screenshots"
 RESULTS_PATH = ROOT_DIR / "eval" / "results.json"
 REPORT_PATH = ROOT_DIR / "eval" / "report.md"
+REPORT_TITLE = "轉帳守門員模擬測試集評估報告"
 
 
 def _build_payee(raw: dict[str, Any]) -> Payee:
@@ -110,9 +120,14 @@ def evaluate_case(
             if not img_path.is_file():
                 raise FileNotFoundError(f"找不到截圖：{img_path}，請先執行 python eval/generate_shots.py")
             b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
-            prompt = build_screenshot_prompt(rules, payee.name, payee.account, amount, memo, 1)
-            ai = bedrock_client.analyze_screenshots(prompt, [f"data:image/png;base64,{b64}"])
-            hit_ids = [h["id"] for h in (ai.get("hits") or [])][:10]
+            ai = bedrock_client.analyze_screenshots(
+                build_user_prompt(payee.name, payee.account, amount, memo, 1),
+                [f"data:image/png;base64,{b64}"],
+                system=build_system_prompt(rules),
+                tool=build_tool_spec(rules),
+            )
+            kept, _dropped = verify_hits(ai.get("hits") or [], ai.get("transcript"))
+            hit_ids = [h["id"] for h in kept][:12]
             urls = ai.get("urls") or []
             legit_cnt = len(ai.get("legit_signals") or [])
         else:
@@ -134,6 +149,7 @@ def evaluate_case(
     predicted_fraud = level in {"中", "高"}
     return {
         "id": case["id"],
+        "source_case": case.get("source_case", ""),
         "category": case["category"],
         "is_fraud": bool(case["is_fraud"]),
         "expected_min_level": case["expected_min_level"],
@@ -195,7 +211,7 @@ def build_summary(results: list[dict[str, Any]], mode: str, model_id: str) -> di
 
 def format_report(summary: dict[str, Any], results: list[dict[str, Any]]) -> str:
     lines = [
-        "# 轉帳守門員模擬測試集評估報告",
+        f"# {REPORT_TITLE}",
         "",
         "> **資料聲明**：本報告所有對話截圖與交易情境皆為 100% 模擬虛構資料，不含任何真實個資或客戶資料。",
         "",
@@ -225,33 +241,45 @@ def format_report(summary: dict[str, Any], results: list[dict[str, Any]]) -> str
         "",
         "## 逐筆明細",
         "",
-        "| ID | 類別 | 實況 | 預測分數 / 等級 | 判別樣態 | 結果 |",
-        "|---|---|---|---|---|---|",
+        "| ID | 來源案例 | 類別 | 實況 | 預測分數 / 等級 | 判別樣態 | 命中特徵 | 結果 |",
+        "|---|---|---|---|---|---|---|---|",
     ])
     for r in results:
         gt = "詐騙" if r["is_fraud"] else "正常"
         mark = "OK" if r["correct_flag"] else "MISS"
         lines.append(
-            f"| {r['id']} | {r['category']} | {gt} | {r['score']}（{r['level']}） | {r['scam_type']} | {mark} |"
+            f"| {r['id']} | {r.get('source_case') or '-'} | {r['category']} | {gt} | {r['score']}（{r['level']}） "
+            f"| {r['scam_type']} | {' '.join(r.get('hit_ids') or []) or '-'} | {mark} |"
         )
     return "\n".join(lines) + "\n"
 
 
 def main() -> None:
+    global SHOTS_DIR, RESULTS_PATH, REPORT_PATH, REPORT_TITLE
     load_dotenv()
     parser = argparse.ArgumentParser(description="執行轉帳守門員測試集評估")
     parser.add_argument("--mode", choices=["dry-run", "bedrock", "api"], default="dry-run", help="評估模式")
     parser.add_argument("--api-url", default="", help="當 --mode api 時，指定已部署的 API Gateway 網址")
     parser.add_argument("--interval", type=float, default=1.2, help="Bedrock/API 請求間隔秒數（須 >= 1.05）")
-    parser.add_argument("--limit", type=int, default=0, help="只跑前 N 筆（0 代表全部 40 筆）")
+    parser.add_argument("--limit", type=int, default=0, help="只跑前 N 筆（0 代表全部）")
+    parser.add_argument("--dataset", default=str(DATASET_PATH), help="測試集 JSON（預設 eval/dataset.json）")
+    parser.add_argument("--shots-dir", default=str(SHOTS_DIR), help="截圖資料夾（預設 eval/screenshots）")
+    parser.add_argument("--out", default="", help="輸出檔名前綴，例如 eval/report_165（預設 eval/report 與 eval/results）")
+    parser.add_argument("--title", default="轉帳守門員模擬測試集評估報告", help="報告標題")
     args = parser.parse_args()
+
+    SHOTS_DIR = Path(args.shots_dir)
+    REPORT_TITLE = args.title
+    if args.out:
+        REPORT_PATH = Path(args.out + ".md")
+        RESULTS_PATH = Path(args.out.replace("report", "results") + ".json")
 
     if args.mode in {"bedrock", "api"} and args.interval < 1.05:
         raise SystemExit("為遵守競賽 Bedrock <= 1 RPS 規定，--interval 不可低於 1.05 秒")
     if args.mode == "api" and not args.api_url.strip():
         raise SystemExit("--mode api 必須提供 --api-url")
 
-    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    data = json.loads(Path(args.dataset).read_text(encoding="utf-8"))
     cases = data["cases"][: args.limit] if args.limit > 0 else data["cases"]
     rules = load_rules()
     checker = URLChecker.from_env()

@@ -5,7 +5,7 @@
 - scoring/
 - rules/
 - prototype/
-- data/165_scam_urls.csv（若存在時一併打包，方便未接 S3 時直接使用）
+- data/165_scam_urls.csv、data/165_cases.json（若存在時一併打包，方便未接 S3 時直接使用）
 絕不打包 .env、憑證、測試截圖或隱藏設定檔。
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_ZIP = ROOT_DIR / "dist" / "lambda_bundle.zip"
 INCLUDE_DIRS = ["backend", "scoring", "rules", "prototype"]
-OPTIONAL_FILES = [ROOT_DIR / "data" / "165_scam_urls.csv"]
+OPTIONAL_FILES = [ROOT_DIR / "data" / "165_scam_urls.csv", ROOT_DIR / "data" / "165_cases.json"]
 
 
 def _should_skip(path: Path) -> bool:

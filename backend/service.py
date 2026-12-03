@@ -15,11 +15,23 @@ from backend.aws_extras import locate_quotes_with_textract, notify_guardian_sns
 from backend.llm_client import get_llm_client, parse_image_payload
 from backend.storage import CASE_EXAMPLES, DEFAULT_USER_AVG, compute_kpis, get_case_store, resolve_payee
 from backend.url_checker import URLChecker
-from scoring.scoring import build_screenshot_prompt, evaluate_signals, final_score, load_rules
+from backend.case_library import find_similar
+from scoring.scoring import (
+    build_screenshot_prompt,
+    build_system_prompt,
+    build_tool_spec,
+    build_user_prompt,
+    evaluate_signals,
+    final_score,
+    load_rules,
+    verify_hits,
+)
 
 _RULES = load_rules()
 _SIGNALS_BY_ID = {s["id"]: s for s in _RULES["signals"]}
 _QUIZ_BY_KEY = {q["key"]: q for q in _RULES["quiz"]}
+_SYSTEM_PROMPT = build_system_prompt(_RULES)
+_TOOL_SPEC = build_tool_spec(_RULES)
 _QUIZ_REASONS = {
     "secret": "對方要求保密",
     "auth": "對方自稱公務機關或客服",
@@ -214,15 +226,15 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
     checker = URLChecker.from_env()
     trace: list[dict[str, str]] = []
 
-    prompt = build_screenshot_prompt(
-        _RULES,
-        payee_name=payee.name,
-        payee_account=payee.account,
-        amount=amount,
-        memo=memo,
-        n_images=max(1, len(images)),
+    n_images = max(1, len(images))
+    user_prompt = build_user_prompt(payee.name, payee.account, amount, memo, n_images)
+    ai = client.analyze_screenshots(
+        user_prompt,
+        images,
+        demo_keys=demo_keys,
+        system=_SYSTEM_PROMPT,
+        tool=_TOOL_SPEC,
     )
-    ai = client.analyze_screenshots(prompt, images, demo_keys=demo_keys)
     if not ai.get("readable", True):
         return {
             "readable": False,
@@ -231,16 +243,27 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
             "message": "AI 讀不出截圖中的對話內容，請換一張清楚的截圖，或改答快問快答。",
         }
 
-    raw_hits = [h for h in (ai.get("hits") or []) if h.get("id") in _SIGNALS_BY_ID][:10]
+    raw_hits = [h for h in (ai.get("hits") or []) if h.get("id") in _SIGNALS_BY_ID]
+    # 引用驗證：文字類證據必須真的出現在 AI 的轉錄中，擋掉幻覺造成的誤報
+    raw_hits, dropped_hits = verify_hits(raw_hits, ai.get("transcript"))
+    raw_hits = raw_hits[:12]
     ai["hits"] = raw_hits
     unique_hit_count = len({h["id"] for h in raw_hits})
     legit_signals = ai.get("legit_signals") or []
+    path_note = getattr(client, "last_path", "") or client.mode
     trace.append(
         _trace_step(
-            f"讀取對話截圖，逐項檢查 {len(_SIGNALS_BY_ID) - 1} 個詐騙特徵",
-            f"命中 {unique_hit_count} 個特徵、{len(legit_signals)} 個正常跡象（{client.mode}）",
+            f"讀取對話截圖並轉錄 {len(ai.get('transcript') or [])} 則訊息，逐項檢查 {len(_SIGNALS_BY_ID) - 1} 個詐騙特徵",
+            f"命中 {unique_hit_count} 個特徵、{len(legit_signals)} 個正常跡象（{client.mode}／{path_note}）",
         )
     )
+    if dropped_hits:
+        trace.append(
+            _trace_step(
+                "引用驗證（擋掉 AI 幻覺）",
+                f"剔除 {len(dropped_hits)} 項在截圖中找不到原文的證據：" + "、".join(h["id"] for h in dropped_hits),
+            )
+        )
 
     # 查詢 165 涉詐網址清單
     urls = [u for u in (ai.get("urls") or []) if u]
@@ -298,8 +321,12 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
     )
     trace.append(_trace_step("比對詐騙樣態規則", pat_note))
 
+    real_cases = find_similar(ev.scam_type, [h["id"] for h in hits_with_tools]) if ev.patterns else []
     cases = CASE_EXAMPLES.get(ev.scam_type, [])
-    case_note = f"找到 {len(cases)} 則「{ev.scam_type}」示意案例" if cases else "沒有對應的案例類型"
+    if real_cases:
+        case_note = f"從 165 真實案例庫找到 {len(real_cases)} 則相近案例：" + "、".join(c["id"] for c in real_cases)
+    else:
+        case_note = f"找到 {len(cases)} 則「{ev.scam_type}」示意案例" if cases else "沒有對應的案例類型"
     trace.append(_trace_step("檢索類似案例", case_note))
 
     final = final_score(_RULES, pre, ev, legit_count=len(legit_signals))
@@ -353,6 +380,8 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
         "trace": trace,
         "summary": ai.get("summary", ""),
         "cases": cases,
+        "real_cases": real_cases,
+        "dropped_hits": dropped_hits,
         "guardian": guardian_info,
     }
 
@@ -414,6 +443,7 @@ def handle_analyze_quiz(payload: dict[str, Any]) -> dict[str, Any]:
         "trace": trace,
         "summary": "",
         "cases": CASE_EXAMPLES.get(final.scam_type, []),
+        "real_cases": find_similar(final.scam_type, list(hit_ids)) if final.level != "低" else [],
     }
 
 

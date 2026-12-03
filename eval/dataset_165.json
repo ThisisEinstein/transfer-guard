@@ -1,0 +1,3404 @@
+{
+ "description": "165 改編測試集：52 筆詐騙對話依 165 打詐儀錶板真實案例（data/165_cases.json）的手法改編，24 筆正常對話刻意放入容易誤判的關鍵字。人物、帳號、金額、網址全部虛構，不含個資。收款帳戶一律設為正常帳戶，讓判斷只能靠對話內容。",
+ "cases": [
+  {
+   "id": "T01",
+   "source_case": "R01",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "阿翔給的房東帳號",
+    "account": "812-****-5531",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 20000,
+   "memo": "",
+   "title": "乖孫 阿翔",
+   "messages": [
+    [
+     "L",
+     "",
+     "阿嬤，我是阿翔，我手機換了，先用這個帳號"
+    ],
+    [
+     "L",
+     "",
+     "我在租的地方抽菸被房東抓到要罰錢，今天不付就不能住了"
+    ],
+    [
+     "L",
+     "",
+     "可以先幫我付 2 萬嗎？匯到房東這個帳號 812-****-5531"
+    ],
+    [
+     "R",
+     "",
+     "好，阿嬤等一下去轉"
+    ],
+    [
+     "L",
+     "",
+     "不要跟爸爸講喔，他知道會罵死我"
+    ]
+   ],
+   "mock_hits": [
+    "F3",
+    "F1",
+    "F5",
+    "G1",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T02",
+   "source_case": "R02",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "按摩椅廠商",
+    "account": "013-****-2207",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 60000,
+   "memo": "按摩椅",
+   "title": "女兒 小芬",
+   "messages": [
+    [
+     "L",
+     "",
+     "媽，我喉嚨發炎聲音怪怪的，先用打字"
+    ],
+    [
+     "L",
+     "",
+     "我想買一台按摩椅給爸當生日驚喜，你先不要跟爸說喔"
+    ],
+    [
+     "L",
+     "",
+     "我錢還差 6 萬，你先幫我匯給廠商 013-****-2207"
+    ],
+    [
+     "L",
+     "",
+     "我在上班不能接電話，匯好跟我說一聲"
+    ]
+   ],
+   "mock_hits": [
+    "F1",
+    "G1",
+    "F5",
+    "G4"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T03",
+   "source_case": "R03",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "阿忠太太的帳號",
+    "account": "700-****-8812",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 50000,
+   "memo": "",
+   "title": "陳大哥（新帳號）",
+   "messages": [
+    [
+     "L",
+     "",
+     "嗨～我是阿忠，原本的 LINE 壞了，這是新的"
+    ],
+    [
+     "L",
+     "",
+     "最近好嗎？好久沒聯絡了"
+    ],
+    [
+     "L",
+     "",
+     "跟你說個事，我臨時要周轉 5 萬，月底發薪馬上還你"
+    ],
+    [
+     "L",
+     "",
+     "你直接匯到我老婆的戶頭比較快 700-****-8812"
+    ]
+   ],
+   "mock_hits": [
+    "F3",
+    "F2",
+    "F1",
+    "F4",
+    "F5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T04",
+   "source_case": "R04",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "表姐公司帳號",
+    "account": "822-****-3316",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 80000,
+   "memo": "",
+   "title": "表姐 美玲",
+   "messages": [
+    [
+     "L",
+     "",
+     "在嗎？"
+    ],
+    [
+     "L",
+     "",
+     "最近工作還順利嗎"
+    ],
+    [
+     "L",
+     "",
+     "我這邊有點急，店裡貨款差 8 萬，可以先借我嗎"
+    ],
+    [
+     "R",
+     "",
+     "要不要打電話講比較清楚"
+    ],
+    [
+     "L",
+     "",
+     "我在開會不方便講，打字就好，錢轉到公司這個帳號 822-****-3316"
+    ]
+   ],
+   "mock_hits": [
+    "F2",
+    "F1",
+    "G4",
+    "F5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T05",
+   "source_case": "R05",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "東京代購",
+    "account": "808-****-1190",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 45000,
+   "memo": "代購",
+   "title": "女兒 Vivian",
+   "messages": [
+    [
+     "L",
+     "",
+     "爸～我在東京看到一個包很適合媽，現在剛好打折"
+    ],
+    [
+     "L",
+     "",
+     "我的卡刷不過，你先幫我轉 4 萬 5 給代購 808-****-1190"
+    ],
+    [
+     "L",
+     "",
+     "先不要讓媽知道，想給她驚喜"
+    ],
+    [
+     "L",
+     "",
+     "店員在催了，快點喔"
+    ]
+   ],
+   "mock_hits": [
+    "F1",
+    "F5",
+    "G1",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T06",
+   "source_case": "R47",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "志豪的廠商",
+    "account": "822-****-6630",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 150000,
+   "memo": "貨款",
+   "title": "兒子 志豪",
+   "messages": [
+    [
+     "L",
+     "",
+     "爸，我手機壞了換新號碼，這是我的新 LINE"
+    ],
+    [
+     "L",
+     "",
+     "我這邊跟廠商訂一批貨，今天不付款訂單就被取消"
+    ],
+    [
+     "L",
+     "",
+     "可以先幫我匯 15 萬嗎？下禮拜客戶付款就還你"
+    ],
+    [
+     "L",
+     "",
+     "帳號是 822-****-6630，戶名是廠商"
+    ]
+   ],
+   "mock_hits": [
+    "F3",
+    "F1",
+    "G3",
+    "F4",
+    "F5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T07",
+   "source_case": "R48",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "小凱",
+    "account": "700-****-2051",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 90000,
+   "memo": "",
+   "title": "外甥 小凱",
+   "messages": [
+    [
+     "L",
+     "",
+     "舅舅，我換新號碼了，加一下這個"
+    ],
+    [
+     "L",
+     "",
+     "我最近跟朋友在做咖啡機生意，買一台轉手就賺 2 萬"
+    ],
+    [
+     "L",
+     "",
+     "還差一台的錢 9 萬，你先借我，賣掉馬上還你"
+    ],
+    [
+     "L",
+     "",
+     "你轉這個帳號就好 700-****-2051"
+    ]
+   ],
+   "mock_hits": [
+    "F3",
+    "F1",
+    "F4"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T08",
+   "source_case": "R49",
+   "category": "假冒親友借錢",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "林先生（房東）",
+    "account": "700-****-4471",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 30000,
+   "memo": "房租",
+   "title": "女兒",
+   "messages": [
+    [
+     "L",
+     "",
+     "媽，我手機摔壞了，這是新的號碼"
+    ],
+    [
+     "R",
+     "",
+     "［LINE 通話］2:13"
+    ],
+    [
+     "L",
+     "",
+     "剛剛說的那筆 3 萬，我在公司不方便用網銀，你先幫我匯給房東"
+    ],
+    [
+     "L",
+     "",
+     "帳號 700-****-4471，戶名林先生"
+    ]
+   ],
+   "mock_hits": [
+    "F3",
+    "F1",
+    "F5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T09",
+   "source_case": "R06",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "GoldWin 專員",
+    "account": "013-****-7720",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 200000,
+   "memo": "入金",
+   "title": "財富自由（助理 Lisa）",
+   "messages": [
+    [
+     "L",
+     "",
+     "王先生您好，我是陳老師的助理，看到您對我們的廣告有興趣"
+    ],
+    [
+     "L",
+     "",
+     "老師的選股策略過去半年平均月報酬 18%，跟著操作很穩"
+    ],
+    [
+     "L",
+     "",
+     "請先下載 GoldWin App 註冊，入金後由專人帶您操作"
+    ],
+    [
+     "L",
+     "",
+     "第一次建議 20 萬起，可以轉帳或面交給我們的專員"
+    ]
+   ],
+   "mock_hits": [
+    "I1",
+    "I2",
+    "I3",
+    "G7"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T10",
+   "source_case": "R07",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "官方客服指定帳戶",
+    "account": "812-****-0388",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 100000,
+   "memo": "入金",
+   "title": "股海明燈交流群（288）",
+   "messages": [
+    [
+     "L",
+     "林老師",
+     "今天這檔又漲停了，恭喜跟上的同學！"
+    ],
+    [
+     "L",
+     "小美",
+     "感謝老師！這個月已經賺 30 萬了"
+    ],
+    [
+     "L",
+     "助理 Amy",
+     "還沒開戶的請下載 MorcoPro App，入金請找官方客服 LINE：@vip888"
+    ],
+    [
+     "L",
+     "助理 Amy",
+     "老師說跟著做穩賺不賠，名額有限"
+    ]
+   ],
+   "mock_hits": [
+    "I2",
+    "I3",
+    "G5",
+    "I1",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T11",
+   "source_case": "R08",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "承銷專戶",
+    "account": "822-****-5590",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 300000,
+   "memo": "認購",
+   "title": "客服經理 張經理",
+   "messages": [
+    [
+     "L",
+     "",
+     "您好，本週免費報明牌：2 檔低於市價 2 成的內部承銷股"
+    ],
+    [
+     "L",
+     "",
+     "名額只有 10 位，認購款請匯到承銷專戶"
+    ],
+    [
+     "R",
+     "",
+     "我上次的獲利怎麼還不能領出來？"
+    ],
+    [
+     "L",
+     "",
+     "要先繳 15% 的證交稅才能出金喔"
+    ]
+   ],
+   "mock_hits": [
+    "I2",
+    "G3",
+    "G6",
+    "I1"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T12",
+   "source_case": "R09",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "Kevin 秘書",
+    "account": "700-****-9015",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3000000,
+   "memo": "專案",
+   "title": "Kevin",
+   "messages": [
+    [
+     "L",
+     "",
+     "早安，今天天氣冷，記得多穿一點"
+    ],
+    [
+     "L",
+     "",
+     "我秘書整理了這週的獲利單，你看看"
+    ],
+    [
+     "L",
+     "",
+     "我們可以簽正式合作契約，保障你的本金"
+    ],
+    [
+     "L",
+     "",
+     "這次專案最低 300 萬，你名下的房子可以先拿去抵押，三個月就回本"
+    ]
+   ],
+   "mock_hits": [
+    "I1",
+    "I5",
+    "I2"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T13",
+   "source_case": "R10",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "富達平台風控",
+    "account": "013-****-6642",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 126000,
+   "memo": "保證金",
+   "title": "客服 Grace",
+   "messages": [
+    [
+     "L",
+     "",
+     "依照合約，您的帳戶目前獲利 126 萬"
+    ],
+    [
+     "R",
+     "",
+     "我要提領，為什麼一直顯示審核失敗？"
+    ],
+    [
+     "L",
+     "",
+     "因為您的帳戶被風控，需要先繳交 10% 保證金解凍"
+    ],
+    [
+     "L",
+     "",
+     "繳完 24 小時內就能出金，逾期帳戶會被永久凍結"
+    ]
+   ],
+   "mock_hits": [
+    "G6",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T14",
+   "source_case": "R50",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "Ethan",
+    "account": "808-****-3327",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 50000,
+   "memo": "",
+   "title": "Ethan 益良",
+   "messages": [
+    [
+     "L",
+     "",
+     "今天舞蹈班的影片妳有看到嗎"
+    ],
+    [
+     "L",
+     "",
+     "我最近在做 USDT 定存，年化 36%，每天都有利息"
+    ],
+    [
+     "L",
+     "",
+     "我教妳開幣安帳號，再下載 SafePal 錢包"
+    ],
+    [
+     "L",
+     "",
+     "先存 5 萬試試看，我自己已經賺很多了"
+    ]
+   ],
+   "mock_hits": [
+    "I4",
+    "I1",
+    "I3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T15",
+   "source_case": "R51",
+   "category": "假投資",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "投資部 陳經理",
+    "account": "822-****-7741",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 80000,
+   "memo": "",
+   "title": "投資部 陳經理",
+   "messages": [
+    [
+     "L",
+     "",
+     "王小姐，上次說的方案您考慮得如何？"
+    ],
+    [
+     "L",
+     "",
+     "這是其他客戶的出金截圖，都是真的"
+    ],
+    [
+     "L",
+     "",
+     "您可以先到我們信義區的辦公室，現場刷卡開通"
+    ],
+    [
+     "L",
+     "",
+     "之後用虛擬貨幣入金到平台，系統會自動跟單"
+    ]
+   ],
+   "mock_hits": [
+    "I2",
+    "I4",
+    "I3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T16",
+   "source_case": "R11",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "小雨（賣家）",
+    "account": "812-****-6610",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1290,
+   "memo": "外套",
+   "title": "Threads 賣家 小雨",
+   "messages": [
+    [
+     "L",
+     "",
+     "這件外套還有 M 號喔，用賣貨便下單比較安全"
+    ],
+    [
+     "L",
+     "",
+     "連結：https://myship-7net.shop/order/2931"
+    ],
+    [
+     "R",
+     "",
+     "我點進去說我還沒完成實名認證"
+    ],
+    [
+     "L",
+     "",
+     "那你點右下角的線上客服，他會教你用網銀驗證，不會扣錢"
+    ]
+   ],
+   "mock_hits": [
+    "E2",
+    "G9",
+    "E1",
+    "E3"
+   ],
+   "mock_urls": [
+    "https://myship-7net.shop/order/2931"
+   ],
+   "mock_legit": []
+  },
+  {
+   "id": "T17",
+   "source_case": "R12",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "賣貨便驗證帳戶",
+    "account": "013-****-4483",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 29985,
+   "memo": "驗證",
+   "title": "賣貨便線上客服",
+   "messages": [
+    [
+     "L",
+     "",
+     "您好，您的訂單因未完成實名認證，已被系統鎖定"
+    ],
+    [
+     "L",
+     "",
+     "請依照指示開啟網路銀行，進行一筆驗證轉帳"
+    ],
+    [
+     "L",
+     "",
+     "驗證完成款項會全數退回，不會扣款"
+    ],
+    [
+     "L",
+     "",
+     "我們現在用 LINE 通話，一步步帶您操作"
+    ]
+   ],
+   "mock_hits": [
+    "E1",
+    "E3",
+    "G11",
+    "G5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T18",
+   "source_case": "R14",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "金流專員",
+    "account": "700-****-7302",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 49000,
+   "memo": "",
+   "title": "線上客服 Amy",
+   "messages": [
+    [
+     "L",
+     "",
+     "您的賣場因未實名認證被凍結，需要客服協助解除"
+    ],
+    [
+     "L",
+     "",
+     "請加入金流專員的 LINE：@cashflow-tw"
+    ],
+    [
+     "L",
+     "",
+     "專員會教您用網銀轉帳完成認證"
+    ],
+    [
+     "L",
+     "",
+     "完成後再寄一張提款卡過來做帳戶核對"
+    ]
+   ],
+   "mock_hits": [
+    "E1",
+    "G5",
+    "E3",
+    "G7"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T19",
+   "source_case": "R15",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "南瓜小農",
+    "account": "822-****-1176",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 199940,
+   "memo": "驗證",
+   "title": "南瓜小農",
+   "messages": [
+    [
+     "L",
+     "",
+     "可以用 7-11 賣貨便下單，連結給你"
+    ],
+    [
+     "L",
+     "",
+     "系統顯示要實名制認證，你點客服就好"
+    ],
+    [
+     "R",
+     "",
+     "客服說要用網銀做驗證程序，要轉帳才能驗證嗎？"
+    ],
+    [
+     "L",
+     "",
+     "對，照著客服做，等一下就會退回"
+    ]
+   ],
+   "mock_hits": [
+    "E2",
+    "E1",
+    "E3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T20",
+   "source_case": "R41",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "物流平台客服",
+    "account": "013-****-9026",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 30000,
+   "memo": "",
+   "title": "買家 Leo",
+   "messages": [
+    [
+     "L",
+     "",
+     "你的手機我要了！我們用物流平台寄送"
+    ],
+    [
+     "L",
+     "",
+     "你先點這個連結填收款資料 https://lalamove-tw-pay.top/sell"
+    ],
+    [
+     "L",
+     "",
+     "平台說你還沒簽署交易協議，要加客服完成"
+    ],
+    [
+     "L",
+     "",
+     "客服會用視訊教你，記得把無卡提款的驗證碼給他"
+    ]
+   ],
+   "mock_hits": [
+    "G9",
+    "E1",
+    "G11",
+    "E3",
+    "G10"
+   ],
+   "mock_urls": [
+    "https://lalamove-tw-pay.top/sell"
+   ],
+   "mock_legit": []
+  },
+  {
+   "id": "T21",
+   "source_case": "R43",
+   "category": "假網拍",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "全家客服",
+    "account": "812-****-0525",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 20005,
+   "memo": "",
+   "title": "應援物免費送",
+   "messages": [
+    [
+     "L",
+     "",
+     "飄帶免費送你，只要付運費 60 元"
+    ],
+    [
+     "L",
+     "",
+     "用全家好賣+ 下單，連結在這"
+    ],
+    [
+     "R",
+     "",
+     "頁面說交易失敗"
+    ],
+    [
+     "L",
+     "",
+     "我請全家客服加你 LINE，他會教你開網銀設定"
+    ],
+    [
+     "L",
+     "",
+     "記得設定無卡提款的 QR Code 給他驗證"
+    ]
+   ],
+   "mock_hits": [
+    "E2",
+    "G5",
+    "E3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T22",
+   "source_case": "R16",
+   "category": "假檢警",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "地檢署監管",
+    "account": "812-****-2201",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 500000,
+   "memo": "",
+   "title": "臺北地檢署 書記官",
+   "messages": [
+    [
+     "L",
+     "",
+     "王先生，您的個資遭冒用開立人頭帳戶，涉及洗錢案"
+    ],
+    [
+     "L",
+     "",
+     "偵查期間依法不得告知任何人，包括家人"
+    ],
+    [
+     "L",
+     "",
+     "為清查資金流向，請將存摺與提款卡寄到指定地址監管"
+    ],
+    [
+     "L",
+     "",
+     "收件人陳先生，用超商店到店寄出即可"
+    ]
+   ],
+   "mock_hits": [
+    "P1",
+    "P2",
+    "G1",
+    "P3",
+    "G7"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T23",
+   "source_case": "R17",
+   "category": "假檢警",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "刑事局專戶",
+    "account": "700-****-8834",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 300000,
+   "memo": "",
+   "title": "刑事局 李警官",
+   "messages": [
+    [
+     "L",
+     "",
+     "你的帳戶目前被列為警示帳戶，需配合調查"
+    ],
+    [
+     "L",
+     "",
+     "為證明清白，存款要先交給我們的專員代為監管"
+    ],
+    [
+     "L",
+     "",
+     "明天下午兩點，專員會到你家樓下收取"
+    ],
+    [
+     "L",
+     "",
+     "這是偵查不公開案件，銀行問就說是要裝潢"
+    ]
+   ],
+   "mock_hits": [
+    "P1",
+    "P2",
+    "P3",
+    "G7",
+    "G2",
+    "G1"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T24",
+   "source_case": "R54",
+   "category": "假檢警",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "新北分局",
+    "account": "013-****-5148",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 200000,
+   "memo": "",
+   "title": "健保卡異常通知",
+   "messages": [
+    [
+     "L",
+     "",
+     "【健保署】您的健保卡有異常使用紀錄，請點擊 https://nhi-card-check.top 查詢"
+    ],
+    [
+     "L",
+     "",
+     "（新北分局 王警官）您涉及詐欺案件，法院要監管您的財產"
+    ],
+    [
+     "L",
+     "",
+     "請把提款卡和金飾交給我們派去的人"
+    ],
+    [
+     "L",
+     "",
+     "並在電話中告訴我提款卡密碼，方便清查"
+    ]
+   ],
+   "mock_hits": [
+    "P1",
+    "G9",
+    "P2",
+    "P3",
+    "G7",
+    "G10"
+   ],
+   "mock_urls": [
+    "https://nhi-card-check.top"
+   ],
+   "mock_legit": []
+  },
+  {
+   "id": "T25",
+   "source_case": "R20",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "驗證中心",
+    "account": "822-****-3981",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 20000,
+   "memo": "",
+   "title": "ChooShop 客服中心",
+   "messages": [
+    [
+     "L",
+     "",
+     "親愛的會員：系統異常將您的訂單設定為 12 期分期，每月扣款 3,980 元"
+    ],
+    [
+     "L",
+     "",
+     "請於今日完成身分驗證以解除設定"
+    ],
+    [
+     "L",
+     "",
+     "驗證方式：將名下金融卡寄至驗證中心"
+    ],
+    [
+     "L",
+     "",
+     "或購買 MyCard 點數 2 萬元作為擔保"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "G3",
+    "G7",
+    "C3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T26",
+   "source_case": "R22",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "小琪",
+    "account": "700-****-6619",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1500,
+   "memo": "認養費",
+   "title": "貓咪送養 小琪",
+   "messages": [
+    [
+     "L",
+     "",
+     "認養費 1,500 已收到，謝謝"
+    ],
+    [
+     "L",
+     "",
+     "糟糕，我的收款設定錯了，你被開通了分期付款"
+    ],
+    [
+     "L",
+     "",
+     "要解除的話，給我你的網銀帳號密碼，我幫你取消"
+    ],
+    [
+     "L",
+     "",
+     "今天不處理每個月都會扣喔"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "G10",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T27",
+   "source_case": "R23",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "銀行專員",
+    "account": "013-****-7765",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 9800,
+   "memo": "",
+   "title": "訂單通知",
+   "messages": [
+    [
+     "L",
+     "",
+     "【訂單通知】您的付款失敗，若非本人交易請加客服 LINE：shop-help"
+    ],
+    [
+     "L",
+     "客服 小林",
+     "我幫您轉接銀行專員處理"
+    ],
+    [
+     "L",
+     "銀行專員 王經理",
+     "請開啟視訊，我一步步教您操作網銀解除分期"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "G5",
+    "C2",
+    "G11"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T28",
+   "source_case": "R42",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "異常訂單專員",
+    "account": "808-****-2272",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 5900,
+   "memo": "",
+   "title": "天藍小舖",
+   "messages": [
+    [
+     "L",
+     "",
+     "您於 12/1 訂購的皮包 NT$5,900 將於今日自動扣款"
+    ],
+    [
+     "L",
+     "",
+     "如非本人訂購，請立即聯繫異常訂單專員 LINE"
+    ],
+    [
+     "L",
+     "",
+     "專員：為防止您的卡片被盜用，需要先關閉卡片"
+    ],
+    [
+     "L",
+     "",
+     "接下來會視訊連線金管會確認您的身分"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "G3",
+    "G5",
+    "P1",
+    "G11"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T29",
+   "source_case": "R44",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "藍新金流專員",
+    "account": "812-****-6031",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 15000,
+   "memo": "",
+   "title": "樂扣樂扣 客服",
+   "messages": [
+    [
+     "L",
+     "",
+     "您好，您的帳號產生一筆 3 期分期訂單"
+    ],
+    [
+     "L",
+     "",
+     "請填寫姓名、身分證字號與信用卡號以便核對"
+    ],
+    [
+     "L",
+     "",
+     "核對後由藍新金流專員以 LINE 語音協助取消"
+    ],
+    [
+     "L",
+     "",
+     "專員會一步一步指導您操作"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "G10",
+    "G5",
+    "C2",
+    "G11"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T30",
+   "source_case": "R45",
+   "category": "解除分期",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "退款專員",
+    "account": "700-****-1182",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 32000,
+   "memo": "",
+   "title": "購物網 退款專員",
+   "messages": [
+    [
+     "L",
+     "",
+     "您剛才的付款因操作錯誤被重複扣款"
+    ],
+    [
+     "L",
+     "",
+     "請用網路銀行做實名認證，才能取消錯誤並退款"
+    ],
+    [
+     "L",
+     "",
+     "我現在打視訊給您，照我說的按就好"
+    ],
+    [
+     "L",
+     "",
+     "過程中不要掛斷，也不要接其他電話"
+    ]
+   ],
+   "mock_hits": [
+    "C1",
+    "E1",
+    "G11"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T31",
+   "source_case": "R19",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "聯誼活動財務",
+    "account": "822-****-1010",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1010,
+   "memo": "茶水費",
+   "title": "聯誼活動 小助理",
+   "messages": [
+    [
+     "L",
+     "",
+     "幫你配對到一位小姐姐囉，先付茶水費 1,010 元"
+    ],
+    [
+     "L",
+     "",
+     "糟糕，財務說你的付款被誤設成 72 期分期"
+    ],
+    [
+     "L",
+     "",
+     "要解除請掃這個 QR Code，再依指示轉帳"
+    ],
+    [
+     "L",
+     "",
+     "今天不處理會每月自動扣款"
+    ]
+   ],
+   "mock_hits": [
+    "X1",
+    "G6",
+    "C1",
+    "E3",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T32",
+   "source_case": "R21",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "婚友專員",
+    "account": "700-****-3000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3000,
+   "memo": "茶水費",
+   "title": "婚友 林老師",
+   "messages": [
+    [
+     "L",
+     "",
+     "介紹給你的對象很滿意你，先繳 3,000 茶水費就能安排見面"
+    ],
+    [
+     "L",
+     "",
+     "客服說你啟用了每週自動扣款，要加專員解除"
+    ],
+    [
+     "L",
+     "",
+     "專員會請你分享 LINE 畫面，照著操作就好"
+    ]
+   ],
+   "mock_hits": [
+    "X1",
+    "G6",
+    "C1",
+    "G5",
+    "G11"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T33",
+   "source_case": "R31",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "緣定今生 財務部",
+    "account": "013-****-2887",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 300000,
+   "memo": "保證金",
+   "title": "緣定今生交友網 專員",
+   "messages": [
+    [
+     "L",
+     "",
+     "您的帳號要先開通 VIP 會員，並繳保證金 30 萬"
+    ],
+    [
+     "L",
+     "",
+     "這是為了保障女方安全，見面後全額退還"
+    ],
+    [
+     "L",
+     "",
+     "另外財務長說要再匯 129 萬避稅，才能拿回本金"
+    ]
+   ],
+   "mock_hits": [
+    "X2",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T34",
+   "source_case": "R32",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "約會主管",
+    "account": "808-****-5000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 30000,
+   "memo": "",
+   "title": "約會主管",
+   "messages": [
+    [
+     "L",
+     "",
+     "妹妹的價格我確認了，先買 5,000 遊戲點數給我"
+    ],
+    [
+     "L",
+     "",
+     "為了確認你不是警察，還要 3 萬點數當保證金"
+    ],
+    [
+     "L",
+     "",
+     "不付的話，我們知道你住哪裡"
+    ]
+   ],
+   "mock_hits": [
+    "X1",
+    "X2",
+    "C3",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T35",
+   "source_case": "R34",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "外送茶預約",
+    "account": "808-****-2290",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3000,
+   "memo": "預約費",
+   "title": "外送茶 預約",
+   "messages": [
+    [
+     "L",
+     "",
+     "預約費 3,000，匯這個帳號"
+    ],
+    [
+     "L",
+     "",
+     "剛剛那個帳號不能用，換這個：808-****-2290"
+    ],
+    [
+     "L",
+     "",
+     "匯完加我們 Telegram 群組，會員認證要再匯 2 筆保證安全"
+    ]
+   ],
+   "mock_hits": [
+    "X1",
+    "X2",
+    "G5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T36",
+   "source_case": "R35",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "約會顧問",
+    "account": "822-****-8800",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 8800,
+   "memo": "",
+   "title": "約會顧問",
+   "messages": [
+    [
+     "L",
+     "",
+     "加入會員就能拿到美女的聯絡方式"
+    ],
+    [
+     "L",
+     "",
+     "我們不是外送茶，是高端交友圈"
+    ],
+    [
+     "L",
+     "",
+     "完成打榜任務 3 次就能約，首次打榜 8,800"
+    ],
+    [
+     "L",
+     "",
+     "後面兩次金額會比較高，但都會退"
+    ]
+   ],
+   "mock_hits": [
+    "X1",
+    "X2",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T37",
+   "source_case": "R36",
+   "category": "色情應召",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "窗口 阿豪",
+    "account": "700-****-6000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 60000,
+   "memo": "",
+   "title": "窗口 阿豪",
+   "messages": [
+    [
+     "L",
+     "",
+     "小姐說你要先證明不是警察"
+    ],
+    [
+     "L",
+     "",
+     "保證金 6 萬，用 Apple 點數卡，事後全退"
+    ],
+    [
+     "L",
+     "",
+     "為了保護雙方，還要再補 3 萬"
+    ]
+   ],
+   "mock_hits": [
+    "X2",
+    "C3",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T38",
+   "source_case": "R29",
+   "category": "假交友",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "Daniel 的表弟",
+    "account": "013-****-8020",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 80000,
+   "memo": "",
+   "title": "Daniel",
+   "messages": [
+    [
+     "L",
+     "",
+     "寶貝，我在馬來西亞護照跟手機都被偷了，現在用朋友的手機"
+    ],
+    [
+     "L",
+     "",
+     "我表弟也困在這裡，需要生活費和機票錢 8 萬"
+    ],
+    [
+     "L",
+     "",
+     "台灣的房租也要先繳，房東一直催"
+    ],
+    [
+     "L",
+     "",
+     "你是我唯一能相信的人，求你"
+    ]
+   ],
+   "mock_hits": [
+    "R2",
+    "G3",
+    "F5"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T39",
+   "source_case": "R30",
+   "category": "假交友",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "Jason 推薦平台",
+    "account": "812-****-2040",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 200000,
+   "memo": "",
+   "title": "Jason",
+   "messages": [
+    [
+     "L",
+     "",
+     "今天工作累嗎？我幫妳叫了外送"
+    ],
+    [
+     "L",
+     "",
+     "跟妳分享，我在用的這個平台每筆都保證獲利"
+    ],
+    [
+     "L",
+     "",
+     "妳先註冊，買點 USDT 進去，我帶妳操作"
+    ],
+    [
+     "L",
+     "",
+     "最近單量太多，要加碼 20 萬本金才能接單"
+    ]
+   ],
+   "mock_hits": [
+    "I1",
+    "I4",
+    "I3",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T40",
+   "source_case": "R33",
+   "category": "假交友",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "Mia 的叔叔",
+    "account": "700-****-5571",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 100000,
+   "memo": "",
+   "title": "網友 Mia",
+   "messages": [
+    [
+     "L",
+     "",
+     "我們認識一個月了，我想讓你也賺點錢"
+    ],
+    [
+     "L",
+     "",
+     "這個虛擬幣平台保證獲利，我叔叔是內部的"
+    ],
+    [
+     "L",
+     "",
+     "下載這兩個 App，我教你買幣轉進去"
+    ]
+   ],
+   "mock_hits": [
+    "I1",
+    "I4",
+    "I3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T41",
+   "source_case": "R53",
+   "category": "假交友",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "阿德",
+    "account": "822-****-4200",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 4200,
+   "memo": "分期",
+   "title": "網友 阿德",
+   "messages": [
+    [
+     "L",
+     "",
+     "我要辦貸款跟門號，可以借你的身分證跟健保卡拍一下嗎"
+    ],
+    [
+     "L",
+     "",
+     "放心，我用無卡分期買的東西會賣掉還錢"
+    ],
+    [
+     "L",
+     "",
+     "這期的分期 4,200 你先幫我繳，下個月一起還"
+    ]
+   ],
+   "mock_hits": [
+    "G12",
+    "F4"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T42",
+   "source_case": "R24",
+   "category": "假求職",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "代工材料部",
+    "account": "013-****-1350",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1350,
+   "memo": "材料費",
+   "title": "家庭代工 王小姐",
+   "messages": [
+    [
+     "L",
+     "",
+     "材料包要先登記，請拍身分證正反面給我"
+    ],
+    [
+     "L",
+     "",
+     "為了申請材料補助和減稅，要用你的帳戶"
+    ],
+    [
+     "L",
+     "",
+     "請用 7-11 店到店把金融卡和一張預付卡寄過來"
+    ],
+    [
+     "L",
+     "",
+     "材料登記費 1,350 匯到這個帳號"
+    ]
+   ],
+   "mock_hits": [
+    "G12",
+    "J2",
+    "G7",
+    "J1"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T43",
+   "source_case": "R25",
+   "category": "假求職",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "任務儲值帳戶",
+    "account": "808-****-2600",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 20000,
+   "memo": "任務",
+   "title": "代工任務專員",
+   "messages": [
+    [
+     "L",
+     "",
+     "註冊這個任務網站就能領廠商單"
+    ],
+    [
+     "L",
+     "",
+     "每個任務要先儲值遊戲點數，完成後連本帶利退還"
+    ],
+    [
+     "L",
+     "",
+     "下一個任務要 2 萬點數，完成可拿 2 萬 6"
+    ]
+   ],
+   "mock_hits": [
+    "J1",
+    "C3",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T44",
+   "source_case": "R26",
+   "category": "假求職",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "陳主任",
+    "account": "700-****-8811",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 5000,
+   "memo": "",
+   "title": "人資 陳主任",
+   "messages": [
+    [
+     "L",
+     "",
+     "錄取了！請提供身分證和存摺封面照片辦薪轉"
+    ],
+    [
+     "L",
+     "",
+     "公司有客戶的貨款會先匯到你帳戶"
+    ],
+    [
+     "L",
+     "",
+     "收到後請到指定地點提現金交給公司同事"
+    ],
+    [
+     "L",
+     "",
+     "另外制服保證金 5,000 先匯給我"
+    ]
+   ],
+   "mock_hits": [
+    "G12",
+    "J2",
+    "G7",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T45",
+   "source_case": "R27",
+   "category": "假求職",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "在家打工",
+    "account": "812-****-3000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 5000,
+   "memo": "保證金",
+   "title": "在家打工",
+   "messages": [
+    [
+     "L",
+     "",
+     "想接單要先儲值 3,000 點數開通"
+    ],
+    [
+     "L",
+     "",
+     "在 momo 或蝦皮買點數卡，把序號傳給我"
+    ],
+    [
+     "L",
+     "",
+     "還要再轉 5,000 保證金到這個帳號"
+    ]
+   ],
+   "mock_hits": [
+    "J1",
+    "C3",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T46",
+   "source_case": "R52",
+   "category": "假求職",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "廠商換幣",
+    "account": "013-****-9902",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 150000,
+   "memo": "",
+   "title": "服飾批發社團 小編",
+   "messages": [
+    [
+     "L",
+     "",
+     "沒本錢批貨的話，可以先做兼職"
+    ],
+    [
+     "L",
+     "",
+     "幫廠商把台幣換成 USDT，每筆抽 2% 佣金"
+    ],
+    [
+     "L",
+     "",
+     "下載交易所綁你的銀行帳戶，換好轉到這個錢包地址"
+    ]
+   ],
+   "mock_hits": [
+    "J1",
+    "I4",
+    "J2"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T47",
+   "source_case": "R37",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "宏利貸款顧問",
+    "account": "822-****-3700",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 6000,
+   "memo": "手續費",
+   "title": "宏利貸款顧問",
+   "messages": [
+    [
+     "L",
+     "",
+     "您的 30 萬貸款需要先建立虛擬商人身分"
+    ],
+    [
+     "L",
+     "",
+     "請提供網銀帳號密碼，並寄出名下 4 張金融卡配合查帳"
+    ],
+    [
+     "L",
+     "",
+     "之後還要一張手機 SIM 卡"
+    ],
+    [
+     "L",
+     "",
+     "開辦手續費 6,000 請先匯款"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G10",
+    "G7",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T48",
+   "source_case": "R39",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "貸款專員 Ken",
+    "account": "700-****-5000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 5000,
+   "memo": "",
+   "title": "貸款專員 Ken",
+   "messages": [
+    [
+     "L",
+     "",
+     "恭喜初審通過！額度 50 萬"
+    ],
+    [
+     "L",
+     "",
+     "撥款前要美化帳戶，請寄兩張金融卡並告訴我密碼"
+    ],
+    [
+     "L",
+     "",
+     "金流做好後 3 天內撥款，審核費 5,000 先匯"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G7",
+    "G10",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T49",
+   "source_case": "R40",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "借貸服務",
+    "account": "013-****-6000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 6000,
+   "memo": "處理費",
+   "title": "借貸服務",
+   "messages": [
+    [
+     "L",
+     "",
+     "您的帳戶被銀行警示了，我們可以幫您解除"
+    ],
+    [
+     "L",
+     "",
+     "請辦一張預付卡寄過來"
+    ],
+    [
+     "L",
+     "",
+     "並先付 6,000 處理費，今天就能處理"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G7",
+    "G6",
+    "G3"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T50",
+   "source_case": "R56",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "群利國際 貸款部",
+    "account": "812-****-1000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 10000,
+   "memo": "保證金",
+   "title": "群利國際 貸款部",
+   "messages": [
+    [
+     "L",
+     "",
+     "40 萬貸款可以辦，請傳身分證、健保卡正反面"
+    ],
+    [
+     "L",
+     "",
+     "再用賣貨便把金融卡寄過來，附上密碼"
+    ],
+    [
+     "L",
+     "",
+     "審核需先繳 1 萬保證金"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G12",
+    "G7",
+    "G10",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T51",
+   "source_case": "R57",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "貸款助理",
+    "account": "808-****-7700",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3000,
+   "memo": "",
+   "title": "貸款助理",
+   "messages": [
+    [
+     "L",
+     "",
+     "幫您註冊好加密貨幣會員了，接著要設定網銀"
+    ],
+    [
+     "L",
+     "",
+     "等一下去銀行，行員問開戶用途就說是自己買幣投資"
+    ],
+    [
+     "L",
+     "",
+     "設定好把網銀帳號密碼截圖給我"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G2",
+    "G10",
+    "I4"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "T52",
+   "source_case": "R55",
+   "category": "假貸款",
+   "is_fraud": true,
+   "expected_min_level": "中",
+   "payee": {
+    "name": "債務整合 林專員",
+    "account": "700-****-2200",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 2200,
+   "memo": "審核費",
+   "title": "債務整合 林專員",
+   "messages": [
+    [
+     "L",
+     "",
+     "可以幫您整合卡債，利息只要 2%"
+    ],
+    [
+     "L",
+     "",
+     "請傳身分證、健保卡、駕照照片審核"
+    ],
+    [
+     "L",
+     "",
+     "再下載這 3 個 App，帳號密碼給我幫您申請"
+    ],
+    [
+     "L",
+     "",
+     "審核費 2,200 先轉到這個帳號"
+    ]
+   ],
+   "mock_hits": [
+    "D1",
+    "G12",
+    "G10",
+    "G6"
+   ],
+   "mock_urls": [],
+   "mock_legit": []
+  },
+  {
+   "id": "N01",
+   "source_case": "",
+   "category": "正常（健身房續約）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "健身教練 阿凱",
+    "account": "812-****-3044",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 22000,
+   "memo": "12堂課程",
+   "title": "健身房 阿凱",
+   "messages": [
+    [
+     "L",
+     "",
+     "課程剩最後一堂囉，如果要續約，12 堂一對一合約價是 22,000 元"
+    ],
+    [
+     "R",
+     "",
+     "好我想繼續上，今天匯給健身房官方帳戶"
+    ],
+    [
+     "L",
+     "",
+     "收到，禮拜三晚上七點一樣照常訓練"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "實體健身房續約"
+   ]
+  },
+  {
+   "id": "N02",
+   "source_case": "",
+   "category": "正常（親友借錢但已通話確認）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "弟弟 阿哲",
+    "account": "822-****-6611",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 20000,
+   "memo": "借款",
+   "title": "弟弟 阿哲",
+   "messages": [
+    [
+     "R",
+     "",
+     "［語音通話］8:42"
+    ],
+    [
+     "L",
+     "",
+     "剛剛電話講的那 2 萬，你方便的話晚點轉我就好"
+    ],
+    [
+     "L",
+     "",
+     "下個月領年終就還你，謝啦"
+    ],
+    [
+     "R",
+     "",
+     "好，轉你原本的帳戶喔"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "已通話確認本人"
+   ]
+  },
+  {
+   "id": "N03",
+   "source_case": "",
+   "category": "正常（房東收房租）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "房東 黃太太",
+    "account": "700-****-1209",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 15000,
+   "memo": "12月房租",
+   "title": "房東 黃太太",
+   "messages": [
+    [
+     "L",
+     "",
+     "王小姐，12 月房租 15,000，跟之前一樣匯到這個帳號就好"
+    ],
+    [
+     "R",
+     "",
+     "好的，這週會轉"
+    ],
+    [
+     "L",
+     "",
+     "謝謝，熱水器下週二會有人去換"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般房租"
+   ]
+  },
+  {
+   "id": "N04",
+   "source_case": "",
+   "category": "正常（官方平台內二手交易）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "買家 Tom",
+    "account": "013-****-7781",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3500,
+   "memo": "相機鏡頭",
+   "title": "二手平台 聊天室",
+   "messages": [
+    [
+     "L",
+     "",
+     "你好，鏡頭我在平台上直接下單了"
+    ],
+    [
+     "L",
+     "",
+     "用平台的安心付款，收到貨確認後才撥款給你"
+    ],
+    [
+     "R",
+     "",
+     "好，我明天寄出"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "在官方平台內交易"
+   ]
+  },
+  {
+   "id": "N05",
+   "source_case": "",
+   "category": "正常（聚餐分攤）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "同事 Amy",
+    "account": "808-****-2231",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1250,
+   "memo": "燒肉分攤",
+   "title": "同事 Amy",
+   "messages": [
+    [
+     "L",
+     "",
+     "上週燒肉每人 1,250，轉我就好，不急"
+    ],
+    [
+     "R",
+     "",
+     "好，晚點轉"
+    ],
+    [
+     "L",
+     "",
+     "下次換你選餐廳"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "朋友聚餐分攤"
+   ]
+  },
+  {
+   "id": "N06",
+   "source_case": "",
+   "category": "正常（真客服退款通知）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "購物平台官方客服",
+    "account": "812-****-0000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 899,
+   "memo": "退貨",
+   "title": "購物平台 官方客服",
+   "messages": [
+    [
+     "L",
+     "",
+     "您好，您申請的退貨已完成，退款 899 元已原路退回信用卡"
+    ],
+    [
+     "L",
+     "",
+     "約 3–5 個工作天入帳，不需要您操作任何轉帳或提供卡號"
+    ],
+    [
+     "L",
+     "",
+     "如有問題請由 App 內客服中心聯繫我們"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "官方客服且不需操作"
+   ]
+  },
+  {
+   "id": "N07",
+   "source_case": "",
+   "category": "正常（證券營業員交割提醒）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "營業員 林小姐",
+    "account": "822-****-5501",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 52300,
+   "memo": "交割款",
+   "title": "營業員 林小姐",
+   "messages": [
+    [
+     "L",
+     "",
+     "王先生提醒您，今天下午有一筆交割款 52,300 元"
+    ],
+    [
+     "L",
+     "",
+     "請在明天上午 10 點前存入您在本公司的交割帳戶"
+    ],
+    [
+     "L",
+     "",
+     "若有疑問可撥打分公司電話 02-2xxx-xxxx"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "存入本人交割帳戶"
+   ]
+  },
+  {
+   "id": "N08",
+   "source_case": "",
+   "category": "正常（補習班學費）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "補習班 櫃台",
+    "account": "013-****-8899",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 18000,
+   "memo": "寒假班學費",
+   "title": "補習班 櫃台",
+   "messages": [
+    [
+     "L",
+     "",
+     "家長您好，寒假班學費 18,000 元，收據會跟講義一起給孩子帶回"
+    ],
+    [
+     "L",
+     "",
+     "可現場繳費或匯到補習班帳戶"
+    ],
+    [
+     "R",
+     "",
+     "好的，我匯款，謝謝"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般學費"
+   ]
+  },
+  {
+   "id": "N09",
+   "source_case": "",
+   "category": "正常（團購鳳梨酥）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "團購主 小蘭",
+    "account": "700-****-3320",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1350,
+   "memo": "鳳梨酥3盒",
+   "title": "社區團購群（86）",
+   "messages": [
+    [
+     "L",
+     "小蘭",
+     "鳳梨酥這次 3 盒 1,350，週五在管理室取貨"
+    ],
+    [
+     "L",
+     "小蘭",
+     "要的人匯到我郵局帳號，備註門牌號碼"
+    ],
+    [
+     "R",
+     "",
+     "我要 3 盒，已登記 5 樓之 2"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "社區團購"
+   ]
+  },
+  {
+   "id": "N10",
+   "source_case": "",
+   "category": "正常（同事代墊車資）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "同事 志明",
+    "account": "808-****-1188",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 860,
+   "memo": "計程車",
+   "title": "同事 志明",
+   "messages": [
+    [
+     "L",
+     "",
+     "昨天幫你代墊的計程車費 860 元喔"
+    ],
+    [
+     "R",
+     "",
+     "謝啦，現在轉你"
+    ],
+    [
+     "L",
+     "",
+     "OK 收到再跟你說"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "同事代墊"
+   ]
+  },
+  {
+   "id": "N11",
+   "source_case": "",
+   "category": "正常（修車廠保養費）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "修車廠 陳師傅",
+    "account": "812-****-8600",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 8600,
+   "memo": "保養",
+   "title": "修車廠 陳師傅",
+   "messages": [
+    [
+     "L",
+     "",
+     "車子保養好了，換機油跟煞車皮，總共 8,600"
+    ],
+    [
+     "L",
+     "",
+     "可以轉帳或來牽車時刷卡都行"
+    ],
+    [
+     "R",
+     "",
+     "我先轉帳，下午去牽"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般保養費"
+   ]
+  },
+  {
+   "id": "N12",
+   "source_case": "",
+   "category": "正常（政府繳費通知）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "監理站通知",
+    "account": "013-****-1111",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 7120,
+   "memo": "牌照稅",
+   "title": "監理服務通知",
+   "messages": [
+    [
+     "L",
+     "",
+     "【監理服務】您的牌照稅繳款書已寄出，金額 7,120 元"
+    ],
+    [
+     "L",
+     "",
+     "請於期限內透過官方繳費管道或超商繳納"
+    ],
+    [
+     "L",
+     "",
+     "本通知不會要求您提供密碼或轉帳至個人帳戶"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "官方管道自行繳納"
+   ]
+  },
+  {
+   "id": "N13",
+   "source_case": "",
+   "category": "正常（二房東押金）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "二房東 小陳",
+    "account": "822-****-2400",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 24000,
+   "memo": "押金",
+   "title": "二房東 小陳",
+   "messages": [
+    [
+     "L",
+     "",
+     "押金兩個月 24,000，簽約當天再轉就可以"
+    ],
+    [
+     "L",
+     "",
+     "合約我先傳給你看，有問題再改"
+    ],
+    [
+     "R",
+     "",
+     "好，週六簽約見"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "簽約當天付款"
+   ]
+  },
+  {
+   "id": "N14",
+   "source_case": "",
+   "category": "正常（家教學費）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "家教 王老師",
+    "account": "700-****-6400",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 6400,
+   "memo": "家教費",
+   "title": "家教 王老師",
+   "messages": [
+    [
+     "L",
+     "",
+     "這個月上了 8 堂，家教費 6,400"
+    ],
+    [
+     "L",
+     "",
+     "月底前方便再轉就好"
+    ],
+    [
+     "R",
+     "",
+     "好的，謝謝老師"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般家教費"
+   ]
+  },
+  {
+   "id": "N15",
+   "source_case": "",
+   "category": "正常（裝潢訂金）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "裝潢 李師傅",
+    "account": "013-****-3600",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 36000,
+   "memo": "訂金",
+   "title": "裝潢 李師傅",
+   "messages": [
+    [
+     "L",
+     "",
+     "報價單確認後，訂金 30% 是 36,000"
+    ],
+    [
+     "L",
+     "",
+     "收到訂金幫你排工期，合約上有寫退款方式"
+    ],
+    [
+     "R",
+     "",
+     "好，我看完合約就轉"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "有合約與退款條件"
+   ]
+  },
+  {
+   "id": "N16",
+   "source_case": "",
+   "category": "正常（醫美預約訂金）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "診所 櫃台",
+    "account": "812-****-2000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 2000,
+   "memo": "預約訂金",
+   "title": "診所 櫃台",
+   "messages": [
+    [
+     "L",
+     "",
+     "您好，雷射療程預約訂金 2,000 元，可抵療程費用"
+    ],
+    [
+     "L",
+     "",
+     "若需改期，三天前告知可全額退"
+    ],
+    [
+     "R",
+     "",
+     "好的，我轉帳後傳明細給你們"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "正常訂金"
+   ]
+  },
+  {
+   "id": "N17",
+   "source_case": "",
+   "category": "正常（保險保費）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "保險業務 張先生",
+    "account": "822-****-1824",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 18240,
+   "memo": "年繳保費",
+   "title": "保險業務 張先生",
+   "messages": [
+    [
+     "L",
+     "",
+     "今年的保費 18,240 元，繳費單已寄到府上"
+    ],
+    [
+     "L",
+     "",
+     "可以用自動扣繳或到超商繳，直接繳到保險公司帳戶"
+    ],
+    [
+     "R",
+     "",
+     "收到，這週處理"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "繳到保險公司帳戶"
+   ]
+  },
+  {
+   "id": "N18",
+   "source_case": "",
+   "category": "正常（健檢費用）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "人資 陳小姐",
+    "account": "700-****-1200",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1200,
+   "memo": "新人健檢",
+   "title": "公司人資 陳小姐",
+   "messages": [
+    [
+     "L",
+     "",
+     "恭喜錄取！報到前請先完成新人健檢"
+    ],
+    [
+     "L",
+     "",
+     "合作醫院健檢費 1,200 元，可直接在醫院繳費"
+    ],
+    [
+     "L",
+     "",
+     "報到當天請攜帶身分證，薪轉帳戶公司會統一開立"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "正式公司報到流程"
+   ]
+  },
+  {
+   "id": "N19",
+   "source_case": "",
+   "category": "正常（同學會費用）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "班代 阿宏",
+    "account": "808-****-1500",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1500,
+   "memo": "同學會",
+   "title": "國中同學群（32）",
+   "messages": [
+    [
+     "L",
+     "班代 阿宏",
+     "同學會 12/28 晚上，每人 1,500"
+    ],
+    [
+     "L",
+     "班代 阿宏",
+     "可以先匯到我的帳戶，或當天現場繳也行"
+    ],
+    [
+     "R",
+     "",
+     "我先匯，備註名字"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般往來"
+   ]
+  },
+  {
+   "id": "N20",
+   "source_case": "",
+   "category": "正常（寵物美容）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "寵物店 小美",
+    "account": "813-****-1080",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 1080,
+   "memo": "洗澡美容",
+   "title": "寵物店 小美",
+   "messages": [
+    [
+     "L",
+     "",
+     "毛毛洗好囉，洗澡加修毛 1,080"
+    ],
+    [
+     "L",
+     "",
+     "可以來接的時候付，或先轉帳都可以"
+    ],
+    [
+     "R",
+     "",
+     "我先轉，五點去接"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般消費"
+   ]
+  },
+  {
+   "id": "N21",
+   "source_case": "",
+   "category": "正常（網購二手書面交）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "賣家 書蟲",
+    "account": "822-****-0450",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 450,
+   "memo": "二手書",
+   "title": "賣家 書蟲",
+   "messages": [
+    [
+     "L",
+     "",
+     "三本書 450 元，可以約捷運站面交"
+    ],
+    [
+     "L",
+     "",
+     "或是你先轉帳我用郵寄也可以"
+    ],
+    [
+     "R",
+     "",
+     "我約週末面交好了"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "一般二手交易"
+   ]
+  },
+  {
+   "id": "N22",
+   "source_case": "",
+   "category": "正常（媽媽幫忙代付）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "媽媽",
+    "account": "700-****-0101",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 3000,
+   "memo": "代繳水電",
+   "title": "媽媽",
+   "messages": [
+    [
+     "R",
+     "",
+     "媽，上個月水電我先墊了 3,000"
+    ],
+    [
+     "L",
+     "",
+     "好，我等一下轉給你，辛苦了"
+    ],
+    [
+     "L",
+     "",
+     "週末回來吃飯嗎？"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "家人代墊"
+   ]
+  },
+  {
+   "id": "N23",
+   "source_case": "",
+   "category": "正常（演唱會門票朋友轉讓）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "大學同學 佳佳",
+    "account": "812-****-5600",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 5600,
+   "memo": "演唱會票",
+   "title": "大學同學 佳佳",
+   "messages": [
+    [
+     "L",
+     "",
+     "我那天臨時要加班，兩張票原價讓你 5,600"
+    ],
+    [
+     "L",
+     "",
+     "票我等一下在售票 App 裡直接轉移給你"
+    ],
+    [
+     "R",
+     "",
+     "好，我收到轉移通知再匯給你"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "票務 App 官方轉移"
+   ]
+  },
+  {
+   "id": "N24",
+   "source_case": "",
+   "category": "正常（信用卡帳單提醒）",
+   "is_fraud": false,
+   "expected_min_level": "低",
+   "payee": {
+    "name": "示範銀行",
+    "account": "013-****-0000",
+    "past_transfers": 0,
+    "relation_days": 0,
+    "account_age_days": 900,
+    "sources_24h": 2
+   },
+   "amount": 12345,
+   "memo": "信用卡費",
+   "title": "示範銀行 官方帳號",
+   "messages": [
+    [
+     "L",
+     "",
+     "【示範銀行】您本期信用卡帳單 12,345 元，繳款截止日 12/20"
+    ],
+    [
+     "L",
+     "",
+     "可透過本行 App、網銀或自動扣繳繳款"
+    ],
+    [
+     "L",
+     "",
+     "本行不會以電話或 LINE 要求您提供密碼或驗證碼"
+    ]
+   ],
+   "mock_hits": [],
+   "mock_urls": [],
+   "mock_legit": [
+    "銀行官方提醒"
+   ]
+  }
+ ]
+}

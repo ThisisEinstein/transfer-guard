@@ -217,6 +217,7 @@ const SIG=[
  ['I2','假投資','老師帶單、飆股、內線消息、投資群組',25],
  ['I3','假投資','要求註冊或下載非官方投資平台',25],
  ['I4','假投資','以虛擬貨幣、儲值、購物回饋賺錢',25],
+ ['I5','假投資','慫恿你借錢、貸款或抵押房子來投資',25],
  ['R1','假交友','網路認識、從未見面的對象',12],
  ['R2','假交友','感情升溫後談投資，或要求代付關稅、醫藥費、包裹費',25],
  ['E1','假網拍','實名認證、金流簽署、金流驗證、解除限制',45],
@@ -233,21 +234,26 @@ const SIG=[
  ['X2','色情應召','會員認證、信用分數、約會卡，要補款才能提領',45],
  ['J1','假求職','高薪免經驗、在家賺錢、打字或任務打工',12],
  ['J2','假求職','為了發薪要提供帳戶、提款卡，或先繳保證金',45],
+ ['G10','通用','要求提供驗證碼、密碼、信用卡卡號或網銀帳號密碼',45],
+ ['G11','通用','用視訊、語音或分享畫面，一步步指導你操作網銀、ATM 或轉帳',45],
+ ['G12','通用','要求拍身分證、健保卡、存摺等證件照片給他',25],
+ ['D1','假貸款','聲稱能辦貸款、債務整合或解除警示，但要先寄卡、交帳密或先付費',25],
  ['U1','工具查詢','網址命中 165 涉詐網站清單',45]].map(([id,g,t,w])=>({id,g,t,w}));
 const SG=Object.fromEntries(SIG.map(s=>[s.id,s]));
 const cnt=(h,ids)=>ids.filter(i=>h[i]).length;
 /* 樣態規則：hi 成立 → 總分至少 80（高）；mid 成立 → 至少 55（中） */
 const PATS=[
  {n:'假冒親友借錢',hi:h=>h.F1&&(h.G4||h.F3||h.F2||h.F4||h.F5||h.G3),mid:h=>h.F1||h.F3,rule:'借錢 ＋ 任一項（迴避通話、換號碼、寒暄切入、急用／很快還、轉別人帳戶、急迫）'},
- {n:'假投資',hi:h=>h.I1||cnt(h,['I2','I3','I4','G6'])>=2,mid:h=>cnt(h,['I2','I3','I4'])>=1,rule:'保證獲利；或帶單、非官方平台、虛擬貨幣儲值、先付費才能出金，任兩項'},
+ {n:'假投資',hi:h=>h.I1||cnt(h,['I2','I3','I4','I5','G6'])>=2,mid:h=>cnt(h,['I2','I3','I4'])>=1,rule:'保證獲利；或帶單、非官方平台、虛擬貨幣儲值、慫恿借錢投資、先付費才能出金，任兩項'},
  {n:'假交友',hi:h=>h.R1&&(h.R2||h.G6||cnt(h,['I1','I2','I3','I4'])>0),mid:h=>h.R2,rule:'網路認識未見面 ＋ 談投資或要求代付'},
  {n:'假網拍',hi:h=>h.E1||h.E3,mid:h=>h.E2||h.E4,rule:'實名認證、金流簽署，或無卡提款、掃碼驗證，任一項'},
  {n:'假檢警',hi:h=>h.P2||h.P3,mid:h=>h.P1,rule:'證件冒用、涉洗錢，或監管帳戶、偵查不公開，任一項'},
  {n:'解除分期',hi:h=>h.C1||h.C2||h.C3,mid:()=>false,rule:'誤設分期、轉接銀行專員、買點數付款，任一項'},
  {n:'色情應召',hi:h=>h.X1&&(h.X2||h.G6),mid:h=>h.X1||h.X2,rule:'色情服務 ＋ 會員認證或補款'},
  {n:'假求職',hi:h=>h.J2||(h.J1&&h.G7),mid:h=>h.J1&&h.G6,rule:'為發薪提供帳戶或繳保證金'},
- {n:'通用高危話術',hi:h=>h.G1||h.G2||h.G7||h.G8||h.U1,mid:h=>h.G6,rule:'要求保密、教你說謊、交出帳戶或卡片、對 AI 下指令、涉詐網址，任一項'}];
-const GROUP_OF={假冒親友借錢:'假冒親友借錢',假投資:'假投資',假交友:'假交友',假網拍:'假網拍',假檢警:'假檢警',解除分期:'解除分期',色情應召:'色情應召',假求職:'假求職',通用高危話術:'通用'};
+ {n:'假貸款',hi:h=>h.D1&&(h.G6||h.G7||h.G10||h.G12||h.G2),mid:h=>h.D1,rule:'辦貸款 ＋ 要先付費、寄卡、交密碼、傳證件或教你說謊，任一項'},
+ {n:'通用高危話術',hi:h=>h.G1||h.G2||h.G7||h.G8||h.G10||h.G11||h.U1,mid:h=>h.G6||h.G12,rule:'要求保密、教你說謊、交出帳戶或卡片、索取驗證碼或密碼、視訊指導操作網銀、對 AI 下指令、涉詐網址，任一項'}];
+const GROUP_OF={假冒親友借錢:'假冒親友借錢',假投資:'假投資',假交友:'假交友',假網拍:'假網拍',假檢警:'假檢警',解除分期:'解除分期',色情應召:'色情應召',假求職:'假求職',假貸款:'假貸款',通用高危話術:'通用'};
 function evalHits(hits,extra){const h={};hits.forEach(x=>{if(SG[x.id])h[x.id]=true});
  let c=Object.keys(h).reduce((a,id)=>a+SG[id].w,0)+(extra||0);
  const pats=PATS.map(p=>{const lv=p.hi(h)?'hi':p.mid(h)?'mid':'';if(!lv)return null;const g=GROUP_OF[p.n];const ids=Object.keys(h).filter(id=>SG[id].g===g||(g==='通用'&&SG[id].g==='工具查詢'));return{n:p.n,lv,ids}}).filter(Boolean);
@@ -278,6 +284,7 @@ const TALK={
  '解除分期':[['是不是有人說您的訂單被設定成分期，需要解除？','對方是不是要您操作網銀、ATM，或買遊戲點數？'],'ATM 和網銀都沒有「解除分期」的功能，這是詐騙常見手法。'],
  '色情應召':[['這筆款項是要付給什麼服務或平台？','對方是不是說要先繳會員費、保證金，之後才能提領或退款？'],'要求不斷補款才能退款是典型詐騙手法，建議停止匯款，我們可以協助您報案。'],
  '假求職':[['這筆錢和工作有關嗎？','對方有沒有要您提供帳戶、提款卡，或先繳保證金？'],'正當的工作不會要求先繳錢或交出提款卡，交出去的帳戶可能被拿來洗錢。'],
+ '假貸款':[['這筆錢是要辦貸款的手續費或保證金嗎？','對方有沒有要您寄出金融卡、提供密碼或傳證件照片？','您是在銀行官方管道申請，還是網路廣告或 LINE 上的業者？'],'正規貸款不會要求先寄卡、交密碼或先付手續費，卡片寄出去可能變成人頭帳戶。建議先暫停，向銀行官方查證。'],
  '其他':[['可以跟我說說這筆轉帳的用途嗎？','是不是有人在電話或訊息中指示您怎麼轉帳？','對方有沒有要您不要告訴別人？'],'只要有任何不確定，我們建議先暫停這筆轉帳，確認清楚再處理。']};
 const SHOTS={
  loan:{title:'阿傑',label:'朋友借錢',msgs:[['L','','在忙嗎，有件事想拜託你'],['R','','［語音通話］無回應'],['L','','能不能先跟你周轉 3 萬應急，後天一定還你'],['L','','我現在不方便講電話，在開會'],['R','','好，帳號給我'],['L','','轉到這個帳號 700-****-3388，是我朋友的戶頭']],
@@ -419,6 +426,7 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);S.view='analyzing'
    const flags=(res.flags||[]).map(f=>({quote:f.quote,reason:f.reason,id:f.id,tool:!!f.tool,img:f.img,box:f.box,box_source:f.box_source}));
    locate(flags);await wait(200);
    finalize({ev,src:'截圖',ai:res.ai,flags});
+   if(S.res&&Array.isArray(res.real_cases)){S.res.realCases=res.real_cases;render()}
    if(res.guardian&&res.guardian.sent&&S.res){S.res.guard='SNS 已發送';render()}
    return;
   }catch(e){
@@ -459,6 +467,7 @@ async function quizRun(){S.view='analyzing';S.trace=[];render();
    if(Array.isArray(res.trace)&&res.trace.length){S.trace=res.trace.map(t=>({title:t.title,note:t.note,st:'ok'}));paintTrace()}
    const pats=(res.patterns||[]).map(x=>({n:x.name,lv:x.level==='high'?'hi':'mid',ids:x.ids||[]}));
    finalize({ev:{c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'},src:'快問快答',ai:null,qwhy:res.qwhy||[]});
+   if(S.res&&Array.isArray(res.real_cases)){S.res.realCases=res.real_cases;render()}
    return;
   }catch(e){S.trace=[]}
  }
@@ -564,7 +573,9 @@ function vResult(){const r=S.res,p=S.pre,a=r.ai;const tag={低:'低風險',中:'
  h+=r.qwhy.map(w=>'<div class="flag"><span class="num">?</span><div class="small">'+esc(w)+'</div></div>').join('');
  if(!tx.length&&!r.flags.length&&!r.qwhy.length)h+='<p class="small mute">沒有命中任何風險規則。</p>';
  if(S.trace.length)h+='<details style="margin-top:12px"><summary class="small">AI 代理人執行紀錄（'+S.trace.length+' 步）</summary><ul class="trace">'+traceHTML()+'</ul></details>';
- const cs=CASES[r.type];if(r.level!=='低'&&cs)h+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案；正式版改由 165 打詐儀錶板的案例檢索。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
+ const rc=(r.realCases||[]);const cs=CASES[r.type];
+ if(r.level!=='低'&&rc.length)h+='<h2>類似的 165 真實案例</h2><p class="small mute">來源：165 打詐儀錶板「各縣市每日案例」，手法摘要經改寫。</p>'+rc.map(c=>'<div class="case"><b>'+esc(c.title)+'</b>'+esc(c.desc)+'<br><span class="small mute">'+esc(c.type165)+'｜'+esc(c.date)+' '+esc(c.city)+'</span></div>').join('');
+ else if(r.level!=='低'&&cs)h+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
  if(r.level==='低')h+='<button class="btn" data-act="fin" data-s="放行">確認轉帳</button><button class="link" data-act="fin" data-s="自行取消">取消這筆轉帳</button>';
  else if(r.level==='中')h+='<div class="panel" style="margin-top:16px"><b>冷靜期</b><p class="small" style="margin:4px 0 0">先停下來，打給你信任的家人或 165（反詐騙專線）確認。冷靜期結束後才能繼續轉帳。</p>'+(S.cool>0?'<div class="count" id="cool">'+S.cool+'</div><p class="small mute" style="text-align:center;margin:0">秒（示範用；正式版時間可調）</p>':'')+'</div>'+
   '<button class="btn" data-act="fin" data-s="自行取消">取消這筆轉帳</button><button class="btn alt" data-act="fin" data-s="警告後放行"'+(S.cool>0?' disabled':'')+'>我已確認，仍要轉帳</button>';
@@ -623,7 +634,7 @@ async function aiTalk(e){const b=$('[data-act=talk]');if(b){b.disabled=true;b.te
  catch(err){if(b){b.textContent='產生失敗，請再試一次';b.disabled=false}return}render()}
 
 /* ---------- 規則頁 ---------- */
-function vRules(){const groups=['通用','假冒親友借錢','假投資','假交友','假網拍','假檢警','解除分期','色情應召','假求職','工具查詢'];
+function vRules(){const groups=['通用','假冒親友借錢','假投資','假交友','假網拍','假檢警','解除分期','色情應召','假求職','假貸款','工具查詢'];
  let savedApi='';try{savedApi=localStorage.getItem('atg-api-url')||''}catch(e){}
  const apiDesc=API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
  return'<h1>評分規則</h1><p class="small mute">原型目前使用的規則與參數，給團隊討論用。特徵與樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析；權重與下限是我們訂的初始值，需用測試集校正。</p>'+

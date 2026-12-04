@@ -38,7 +38,7 @@ backend/
   local_server.py      本機開發伺服器
 data/
   165_scam_urls.csv    165 官方開放資料去重網域清單（105,893 筆，純網域無個資）
-  165_cases.json       165 真實案例庫：56 則人工挑選的「各縣市每日案例」，手法摘要自行改寫並附日期、縣市
+  165_cases.json       165 真實案例庫：56 則人工挑選的「各縣市每日案例」，手法摘要自行改寫並附日期、縣市；每則另有故事版 story（人名年齡為化名，loss_src 標示金額出自 165 或為示意）
 eval/
   dataset.json         40 筆全虛構測試集（20 詐騙 + 20 正常）
   generate_shots.py    Pillow 截圖生成器（含 eval/demo_shots/）
@@ -49,6 +49,7 @@ eval/
   screenshots_165/     上述 76 張截圖（已 commit，評估時直接使用）
   report_165.md        165 改編測試集 v0.2 實測報告；report_165_v01.md 為 v0.1 舊 prompt＋舊規則基準
   rules_v01.json       v0.1 規則快照（只供基準對照）
+  dataset_mix40.json   真假混雜 40 筆（build_mix40.py 產生；screenshots_mix40/、report_mix40.md）
 deploy/                打包腳本 package_lambda.py、SAM 範本 template.yaml、DEPLOY.md
 scripts/               Bedrock 檢查腳本 check_bedrock.py
 tests/
@@ -129,7 +130,7 @@ AWS Lambda：transfer-guard-api（Python 3.12、512 MB、30s）
 
 ## 6. 驗收情境與實測指標
 
-`tests/` 下 **44 項單元測試必須全綠**（`test_scoring.py`、`test_backend.py`、`test_v02.py`）。核心驗收情境：
+`tests/` 下 **47 項單元測試必須全綠**（`test_scoring.py`、`test_backend.py`、`test_v02.py`）。核心驗收情境：
 
 | 情境 | 預期 |
 |---|---|
@@ -162,9 +163,11 @@ BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5 python3 eval/run_eval.py --mode 
 | 自製 40 筆 | v0.2 | 100% (20/20) | 0% (0/20) | 100% | 100% | 7684.0 ms | `eval/report_v02.md` |
 | 165 改編 76 筆（52 詐騙＋24 易誤判正常） | v0.1 | 100% (52/52) | 16.7% (4/24) | 92.9% | 94.7% | 4296.4 ms | `eval/report_165_v01.md` |
 | 165 改編 76 筆 | v0.2 | 100% (52/52) | 0% (0/24) | 100% | 100% | 8386.0 ms | `eval/report_165.md` |
+| 真假混雜 40 筆（22 詐騙＋18 正常，建好後不改規則） | v0.2 | 95.5% (21/22) | 0% (0/18) | 100% | 97.5% | 7915.8 ms | `eval/report_mix40.md` |
 
 - 詐騙案兩版都 100% 判為高風險；v0.2 修掉的是誤報：v0.1 的 L16（健身房續約）、N01（健身房續約）、N02（已通話確認的親友借錢）、N12（政府繳費通知）、N18（公司健檢費用）。
 - 樣態歸類一致率（165 改編集）：v0.1 25/52 → v0.2 37/52。不影響攔截，165 本身的分類也會重疊。
+- 真假混雜 40 筆：漏掉 M12 假演唱會門票轉讓（拒絕官方轉讓、堅持先匯款，目前沒有對應特徵）；高風險直接暫緩率 68.2%，另 7 筆詐騙為中風險。樣態歸類也常錯（假退稅、假冒銀行被歸成假網拍），不影響攔截但會影響畫面上顯示的詐騙類型。
 - 限制：測試集與規則都由團隊撰寫，有循環驗證的風險；v0.2 因為先轉錄再判斷，耗時多約 2–4 秒。
 
 ## 7. 進度與待辦

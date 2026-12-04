@@ -31,11 +31,12 @@
   |---|---|---|
   | 自製 40 筆 | Recall 100%、FPR 5%（L16 誤報）、5.7 s | Recall 100%、**FPR 0%**、7.7 s |
   | 165 改編 76 筆 | Recall 100%、FPR 16.7%（4 筆誤報）、4.3 s | Recall 100%、**FPR 0%**、8.4 s |
+  | 真假混雜 40 筆（12/4 新增，建好後不改規則） | — | Recall 95.5%（漏 1 筆假門票轉讓）、**FPR 0%**、7.9 s |
 
-  報告：`eval/report.md`、`eval/report_v02.md`、`eval/report_165_v01.md`、`eval/report_165.md`。簡報請誠實說明測試集由團隊自製。
+  報告：`eval/report.md`、`eval/report_v02.md`、`eval/report_165_v01.md`、`eval/report_165.md`、`eval/report_mix40.md`。簡報請誠實說明測試集由團隊自製。
 * `data/165_scam_urls.csv` & `backend/url_checker.py`：已整合人工下載之政府資料開放平臺 165 官方涉詐網站 CSV（去重正規化後 **105,893 筆真實網域** + 4 筆示範網域合計 `url_count: 105,897`，純網域無個資），並於 `URLChecker.from_env()` 加入程序記憶體快取避免重複解析。
 * `deploy/` & `scripts/`：一鍵打包腳本 `deploy/package_lambda.py`（已驗證可將 `data/165_scam_urls.csv` 一併壓縮至 ~598 KB 套件）、SAM 範本 `deploy/template.yaml`、部署手冊 `deploy/DEPLOY.md`、Bedrock 檢查腳本 `scripts/check_bedrock.py`。
-* `tests/`：`test_scoring.py`、`test_backend.py`、`test_v02.py` 合計 **44 項單元測試全部通過**。
+* `tests/`：`test_scoring.py`、`test_backend.py`、`test_v02.py` 合計 **47 項單元測試全部通過**。
 
 ---
 

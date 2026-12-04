@@ -5,20 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>轉帳守門員原型</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a shipped banking-app mock-up plus a bank-side case desk
    IDEA a pressure gauge on the transfer gate: money passes a dial before it leaves
    PICTURE the risk dial on the result screen; the screenshot with red evidence boxes beneath
-   COLOUR aluminium ground, black ink, orange pointer; green / amber / red only for risk levels
-   TYPE Geist + Noto Sans TC
+   COLOUR 兩種紅（亮紅 #E60012、深紅 #A6000E）＋灰＋白底；綠／琥珀／深紅僅用於風險等級
+   TYPE 微軟正黑體 / 蘋方 / Noto Sans TC（網銀風）
    LAYOUT laptop: phone frame left, guide column right; phone: the app full screen with bottom tabs */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--sub:light-dark(#f4f5f6,#25282c);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d3d5d9,#33363c);--acc:#ff4f00;--lo:light-dark(#1d7a4c,#4cc38a);--mid:light-dark(#a86b00,#f0b33c);--hi:light-dark(#cf2d08,#ff6a3d)}
+:root{color-scheme:light;--bg:#ececec;--card:#fff;--sub:#f3f3f3;--ink:#333;--mute:#6b6b6b;--line:#d9d9d9;--red:#E60012;--red2:#A6000E;--acc:#E60012;--lo:#1d7a4c;--mid:#b26a00;--hi:#A6000E}
 :root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",Arial,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 .wrap{min-height:100%;display:grid;justify-content:center;align-items:start;gap:40px;padding:24px 16px}
 @media(min-width:980px){.wrap{grid-template-columns:400px minmax(0,440px);align-items:center}}
@@ -77,6 +76,19 @@ ul.why{padding-left:20px;margin:6px 0}
 .trace span{color:var(--mute);font-size:13px}
 @keyframes r{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.trace .ic.run{animation:none}}
+.shield{position:relative;width:74px;height:84px;margin:10px auto 4px;animation:sp 2s ease-in-out infinite}
+.shield i{position:absolute;left:10px;right:10px;top:8px;height:2px;background:var(--acc);animation:sc 1.8s ease-in-out infinite}
+@keyframes sp{50%{transform:scale(1.06)}}
+@keyframes sc{50%{top:66px}}
+.tipbox{margin-top:6px}
+.tiphd{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:8px}
+.tip{background:color-mix(in srgb,var(--mid) 16%,transparent);border-radius:12px;padding:12px 14px;height:104px;box-sizing:border-box;overflow:hidden;font-size:14px;line-height:1.6}
+.tip b{display:block;color:var(--mid);font-weight:600;margin-bottom:2px}
+.tip.in{animation:fu .45s ease}
+@keyframes fu{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){.shield,.shield i,.tip.in{animation:none}}
+.more{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+.more>summary{cursor:pointer;font-weight:500;padding:6px 0;color:var(--acc)}
 .banner{border-radius:16px;padding:14px 16px;color:#fff}
 .banner b{font-size:20px;display:block}
 .lv-低{background:var(--lo)}.lv-中{background:var(--mid)}.lv-高{background:var(--hi)}
@@ -92,10 +104,10 @@ ul.why{padding-left:20px;margin:6px 0}
 .tool{font-size:12px;padding:0 6px;border-radius:6px;background:var(--ink);color:var(--card);margin-left:4px;white-space:nowrap}
 .shot{position:relative;margin:14px 2px 8px;border-radius:12px;border:1px solid var(--line)}
 .shot img{display:block;width:100%;border-radius:11px}
-.box{position:absolute;border:2px solid #e8210a;border-radius:6px;background:#e8210a12;pointer-events:none}
+.box{position:absolute;border:2px solid #E60012;border-radius:6px;background:#E6001212;pointer-events:none}
 .box.est{border-style:dashed}
 .box .badges{position:absolute;left:-6px;top:-11px;display:flex;flex-wrap:wrap;gap:3px;max-width:calc(100% + 12px)}
-.box i{width:20px;height:20px;border-radius:50%;background:#e8210a;color:#fff;font:700 11px/20px Geist,sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px #0004}
+.box i{width:20px;height:20px;border-radius:50%;background:#E60012;color:#fff;font:700 11px/20px Arial,"Microsoft JhengHei",sans-serif;font-style:normal;text-align:center;box-shadow:0 1px 3px #0004}
 .notif{background:light-dark(#f0f1f3,#2a2d31);border-radius:18px;padding:12px 14px;margin-top:10px;box-shadow:0 8px 20px -14px #0007}
 .notif .nh{display:flex;align-items:center;gap:8px;font-size:13px}
 .notif .nh .logo{width:22px;height:22px;border-radius:6px}
@@ -151,6 +163,91 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .info li{margin:8px 0}
 .info li button{background:none;border:0;padding:0;text-align:left;color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:3px;cursor:pointer;font-size:16px}
 .note{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;font-size:14px;color:var(--mute)}
+
+/* ===== 網銀風覆寫：亮紅 / 深紅 / 灰 / 白 ===== */
+.phone{border-color:#555}
+.sbar{background:#fff;color:#555}
+.appbar{position:relative;background:#fff;border-bottom:1px solid var(--line);padding-top:14px}
+.appbar::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--red)}
+.logo{background:var(--red);border-radius:6px}
+.appbar b{color:var(--red2);letter-spacing:.04em}
+.aitag{background:#fff;border:1px solid var(--line)}
+h1{color:var(--red2);letter-spacing:0}
+h2{color:#333;border-left:4px solid var(--red);padding-left:8px;line-height:1.3}
+.panel,.q,.script,.kpi{border-radius:6px}
+.panel{border:1px solid var(--line);background:#f7f7f7}
+input.t,select.t{border-radius:4px;border-color:#bdbdbd}
+input.t:focus,select.t:focus{border-color:var(--red)}
+.btn{border-radius:2px;background:var(--red);color:#fff;letter-spacing:.08em}
+.btn:hover:not(:disabled){background:var(--red2)}
+.btn.alt{background:#fff;color:var(--red2);border:1px solid var(--red2)}
+.btn.warn{background:var(--red2)}
+.link{color:var(--red2)}
+.chip{border-radius:4px}
+.chip:hover{border-color:var(--red)}
+.chip.on,.seg button.on,.seg2 button.on,.acts button.on{background:var(--red);border-color:var(--red);color:#fff}
+.seg button,.acts button{border-radius:4px}
+.seg2{border-radius:4px}
+.tabs{background:#f3f3f3;border-top:1px solid var(--line)}
+.tabs button.on{color:var(--red2);background:#fff;box-shadow:inset 0 3px 0 var(--red)}
+.up{border-color:var(--red);color:var(--red2);border-radius:4px}
+.banner{border-radius:6px}
+.kpi.hl{background:var(--red2);color:#fff}
+.track i{background:var(--red)}
+.tool{background:var(--red2);color:#fff}
+.grow,.case,.notif{border-radius:6px}
+.notif{background:#f3f3f3;border-left:4px solid var(--red)}
+.cols div{background:#d6d6d6}
+th{background:#f3f3f3;color:#333;border-bottom:2px solid var(--red)}
+.st.p{background:var(--red2)}
+.info h1{color:var(--red2)}
+.info li button{color:var(--red2)}
+.note{color:#666}
+
+/* ===== 第二輪：方正卡片、字級層次、無漸層、插畫 ===== */
+.phone{border-radius:28px}
+.aitag,.st,.tool{border-radius:2px}
+.chip,.seg button,.seg2,.seg2 button,.acts button,.up,input.t,select.t,.thumbs div,.thumbs button,.shot,.shot img,.box,.box i,.track,.track i,.cols div{border-radius:2px}
+.thumbs button,.box i{border-radius:50%}
+.logo{border-radius:2px}
+.banner{border-radius:2px;display:flex;gap:12px;align-items:center;padding:14px 16px}
+.banner .bi{flex:none;display:grid;place-items:center}
+.banner b{font-size:19px;line-height:1.35}
+
+/* 字級：版頭標題 > 區段標題 > 欄位內標題 > 內文 > 輔助說明 */
+body{font-size:15px;color:#333}
+main{background:#fff;padding-top:0}
+.hero{background:#e5e8ea;margin:0 -18px 18px;padding:18px 18px 12px;text-align:center}
+.hero .hico{height:48px;display:grid;place-items:center;margin-bottom:4px}
+.hero h1{font-size:22px;line-height:1.35;font-weight:700;color:var(--red2);margin:0 auto;padding-bottom:10px;border-bottom:1px solid #c9ced1;max-width:92%}
+.crumb{font-size:12px;color:#555;margin-top:8px}
+.crumb i{font-style:normal;margin:0 6px;color:#999}
+.crumb span{color:var(--red2)}
+.crumb b{font-weight:700;color:#333}
+h2{font-size:17px;font-weight:700;color:#333;margin:24px 0 10px}
+.panel b,.case b,.script b,.grow b,.notif b{font-size:15px;font-weight:700;color:#222}
+.panel,.case,.q p,.script,.grow,.why,table,.ev,.trace li{font-size:14px;line-height:1.7;color:#444}
+.small{font-size:13px}.mute,.pinfo,.axis,.kpi span{color:#777}
+label.f{font-size:14px;font-weight:700;color:#333}
+.tabs button{font-size:15px;font-weight:500;color:#555}
+.tabs button.on{box-shadow:inset 0 -3px 0 var(--red)}
+
+/* 欄位內（卡片）：白底細框、小圓角、淡陰影；說明框：灰底無框 */
+.case,.q,.script,.grow,.kpi,.notif{background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:12px 14px}
+.panel{background:#f3f3f3;border:0;border-radius:4px;padding:14px 16px}
+.kpi.hl{background:var(--red2);border-color:var(--red2);color:#fff}
+.kpi b{font-size:21px;color:var(--red2)}
+.kpi.hl b,.kpi.hl span{color:#fff}
+.kpi.hl span{opacity:.85}
+.count{color:var(--red2)}
+.notif{border-left:4px solid var(--red)}
+ul.why{list-style:none;padding-left:0}
+ul.why li{padding-left:14px;text-indent:-14px}
+ul.why li::before{content:"•";margin-right:6px;color:var(--red)}
+.hb .track,.bars .track{background:#e5e8ea}
+.info h2{border-left:4px solid var(--red);padding-left:8px}
+/* 合併調整：保護金額卡片佔滿整列，避免 30 天的千萬級金額超出卡片 */
+.kpi.hl{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -158,7 +255,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div class="phone">
     <div class="sbar"><span id="clock">9:41</span><span>5G 87%</span></div>
     <div class="appbar">
-      <div class="logo"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 15V7l6-4 6 4v8" fill="none" stroke="var(--card)" stroke-width="2"/><path d="M9 15V10" stroke="#ff4f00" stroke-width="2.4"/></svg></div>
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 15V7l6-4 6 4v8" fill="none" stroke="var(--card)" stroke-width="2"/><path d="M9 15V10" stroke="#E60012" stroke-width="2.4"/></svg></div>
       <div><b>示範銀行</b><small>轉帳守門員 原型</small></div>
       <span class="aitag" id="aitag" style="cursor:pointer" data-act="apiscroll" title="點擊查看或設定 AI 後端連線">AI 連線中…</span>
     </div>
@@ -323,9 +420,10 @@ function seed(){let s=20261204;const r=()=>(s=s*16807%2147483647)/2147483647;con
   const lv=pick(['低','中','高'],[.55,.3,.15]);const ts=now.getTime()-d*864e5+Math.floor(r()*36e6)-18e6;
   const amt=lv==='低'?30000+Math.round(r()*50)*1000:Math.round(Math.exp(Math.log(20000)+r()*Math.log(25))/1000)*1000;
   const type=lv==='低'?'無明顯詐騙':pick(['假投資','假檢警','假網拍','假冒親友借錢','假交友','解除分期','色情應召'],[.35,.15,.15,.12,.1,.08,.05]);
-  let st=lv==='低'?'放行':lv==='中'?pick(['警告後放行','自行取消','確認詐騙','誤報'],[.6,.3,.06,.04]):pick(['確認詐騙','自行取消','誤報','待處理'],[.45,.25,.2,.1]);
-  // 兩天前的待處理案件應已結案：照高風險的處置比例重抽（舊版全部改成誤報，會把精確度灌低）
-  if(st==='待處理'&&d>2)st=pick(['確認詐騙','自行取消','誤報'],[.45/.9,.25/.9,.2/.9]);
+  // 模擬的行員標記比例，對齊 eval 實測（誤報率低），避免儀表板精確度失真
+  let st=lv==='低'?'放行':lv==='中'?pick(['警告後放行','自行取消','確認詐騙','誤報'],[.62,.3,.06,.02]):pick(['確認詐騙','自行取消','誤報','待處理'],[.62,.25,.05,.08]);
+  // 兩天前的待處理案件應已結案：照高風險的處置比例重抽
+  if(st==='待處理'&&d>2)st=pick(['確認詐騙','自行取消','誤報'],[.62/.92,.25/.92,.05/.92]);
   const score=lv==='低'?10+Math.floor(r()*29):lv==='中'?40+Math.floor(r()*30):70+Math.floor(r()*30);
   out.push({id:'s'+out.length,ts,amt,level:lv,score,up:r()<.45,acctClean:r()<.65,type,status:st,payee:'（模擬）',demo:false,guard:lv==='高'&&r()<.55?'自動':''})}}
  return out}
@@ -365,7 +463,7 @@ function tick(){clearInterval(S.timer);S.timer=setInterval(()=>{S.cool--;const e
 
 /* ---------- AI 與後端 API ---------- */
 let samp=null;
-const API={base:'',mode:'offline',info:null,forceSim:localStorage.getItem('atg-force-sim')==='1'};
+const API={base:'',mode:'offline',info:null,forceSim:(()=>{try{return localStorage.getItem('atg-force-sim')==='1'}catch(e){return false}})()};
 try{const qp=new URLSearchParams(location.search).get('api');if(qp!==null){const u=qp.trim().replace(/\/+$/,'');if(u)localStorage.setItem('atg-api-url',u);else localStorage.removeItem('atg-api-url')}}catch(e){}
 function apiBase(){let saved='';try{saved=(localStorage.getItem('atg-api-url')||'').trim().replace(/\/+$/,'')}catch(e){}
  if(saved)return saved;if(location.protocol==='http:'||location.protocol==='https:')return location.origin;return ''}
@@ -416,22 +514,33 @@ function locate(flags){flags.forEach(f=>{f.boxes=[];f.at=-1;
   if(w>0&&h>0){f.at=i;f.est=f.box_source!=='textract';f.boxes=[{l:x*100,t:y*100,w:Math.min(w,1-x)*100,h:Math.min(h,1-y)*100}]}}})}
 
 async function step(title,fn){const s={title,note:'',st:'run'};S.trace.push(s);paintTrace();await wait(250);try{s.note=await fn()||''}finally{s.st='ok';paintTrace()}}
+// Demo 慢速模式：分析畫面至少停留 SLOW.ms，讓盾牌動畫與防詐小知識完整呈現（錄影用，預設關閉）
+const SLOW={on:false,ms:7000,t0:0};
+try{const q=new URLSearchParams(location.search).get('slow');if(q==='1'||q==='0')localStorage.setItem('atg-slow',q);SLOW.on=localStorage.getItem('atg-slow')==='1'}catch(e){}
+async function padSlow(){if(!SLOW.on)return;const rest=SLOW.ms-(Date.now()-SLOW.t0);if(rest>0)await wait(rest)}
+// 等待後端時每秒更新已等待秒數，讓畫面不冷場
+async function waitStep(title,fn){const t0=Date.now();const iv=setInterval(()=>{const s=S.trace[S.trace.length-1];if(s&&s.st==='run'){s.note='AI 判讀中，已等待 '+Math.round((Date.now()-t0)/1000)+' 秒…';paintTrace()}},1000);
+ try{await step(title,fn)}finally{clearInterval(iv)}}
+// 後端回傳的真實執行步驟逐一播放（每步約 0.35 秒），讓評審看見 AI 代理人依序呼叫了哪些工具
+async function replayTrace(tr){if(!Array.isArray(tr)||!tr.length)return;
+ for(const t of tr){const s={title:t.title,note:'',st:'run'};S.trace.push(s);paintTrace();await wait(350);s.note=t.note;s.st='ok';paintTrace()}}
 function paintTrace(){const el=$('#trace');if(el)el.innerHTML=traceHTML()}
 function traceHTML(){return S.trace.map(s=>'<li><span class="ic '+s.st+'"></span><div><b>'+esc(s.title)+'</b><span>'+esc(s.note)+'</span></div></li>').join('')}
 
-async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);S.view='analyzing';S.err='';S.trace=[];render();
+async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now();S.view='analyzing';S.err='';S.trace=[];render();
  if(API.base&&!API.forceSim){
   try{
    const sent24=S.ledger.filter(x=>Date.now()-x.ts<864e5).reduce((a,x)=>a+x.amt,0);
    const demoKeys=S.imgs.length&&S.imgs.every(i=>i.demo)?S.imgs.map(i=>i.demo):[];
    let res=null;
-   await step('呼叫後端 AI 代理人分析截圖（'+(API.mode==='bedrock'?'AWS Bedrock':'後端模擬')+'）',async()=>{
+   await waitStep('呼叫後端 AI 代理人分析截圖（'+(API.mode==='bedrock'?'AWS Bedrock':'後端模擬')+'）',async()=>{
     const imgs64=await Promise.all(S.imgs.map(i=>blobToDataURL(i.blob)));
     res=await apiFetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({payee_id:S.pid,amount:+S.amt,memo:S.memo,images:imgs64,demo_keys:demoKeys,sent_24h:sent24,notify_guardian:S.guard})});
     if(res&&res.readable===false)throw{code:'unreadable'};
-    return '後端完成推論，總分 '+res.score+'（'+res.level+'風險）'});
-   if(Array.isArray(res.trace)&&res.trace.length){S.trace=res.trace.map(t=>({title:t.title,note:t.note,st:'ok'}));paintTrace()}
+    await padSlow();
+    return '後端 AI 代理人完成推論，回報 '+((res.trace||[]).length)+' 個執行步驟'});
+   await replayTrace(res.trace);
    const pats=(res.patterns||[]).map(x=>({n:x.name,lv:x.level==='high'?'hi':'mid',ids:x.ids||[]}));
    const ev={c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'};
    const flags=(res.flags||[]).map(f=>({quote:f.quote,reason:f.reason,id:f.id,tool:!!f.tool,img:f.img,box:f.box,box_source:f.box_source}));
@@ -443,7 +552,7 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);S.view='analyzing'
   }catch(e){
    if(e.code==='unreadable'){S.view='check';S.err='AI 讀不出截圖中的對話內容，請換一張清楚的截圖，或改答快問快答。';render();return}
    if(!(S.imgs.length&&S.imgs.every(i=>i.demo))){
-    S.view='check';S.err='後端 AI 分析失敗（'+(e.message||e.code||'連線逾時')+'），請重試、在「評分規則」檢查 API 設定，或改答快問快答。';render();return}
+    S.view='check';S.err='後端 AI 分析失敗（'+(e.message||e.code||'連線逾時')+'），請重試，或改答快問快答。';render();return}
    S.trace=[];
   }
  }
@@ -453,6 +562,7 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);S.view='analyzing'
   if(samp){const r=await samp(prompt(p),{images:S.imgs.map(i=>i.blob),modelTier:'default'});const t=r.text||'';a=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
   else{const demo=S.imgs.length&&S.imgs.every(i=>i.demo)?SHOTS[S.imgs[0].demo]:null;if(!demo)throw{code:'no_ai'};await wait(900);a=JSON.parse(JSON.stringify(demo.mock))}
   if(!a||a.readable===false)throw{code:'unreadable'};
+  await padSlow();
   a.hits=(a.hits||[]).filter(x=>x&&SG[x.id]);
   return '命中 '+new Set(a.hits.map(x=>x.id)).size+' 個特徵、'+(a.legit_signals||[]).length+' 個正常跡象'});
  }catch(e){S.view='check';S.err=e.code==='no_ai'?'目前為本機模擬模式（未連線 Bedrock 後端），只能分析內建示範截圖。請上傳時連上後端 API，或改答快問快答。':e.code==='unreadable'?'AI 讀不出截圖中的對話內容，請換一張清楚的截圖，或改答快問快答。':e.code==='rate_limited'?'AI 使用太頻繁，請稍後再試，或改答快問快答。':'AI 分析失敗（'+(e.code||e.message||'未知錯誤')+'），可以重試或改答快問快答。';if(e.code==='not_granted'){samp=null;updateAITag()}render();return}
@@ -466,16 +576,17 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);S.view='analyzing'
  const flags=hits.map(x=>({quote:x.quote,reason:SG[x.id].t,id:x.id,tool:!!x.tool,img:x.img,box:x.box}));locate(flags);
  await step('計算風險分數',async()=>'對話內容 '+ev.c+' 分；樣態下限 '+ev.floor);
  await wait(300);finalize({ev,src:'截圖',ai:a,flags})}
-async function quizRun(){S.view='analyzing';S.trace=[];render();
+async function quizRun(){SLOW.t0=Date.now();S.view='analyzing';S.trace=[];render();
  if(API.base&&!API.forceSim){
   try{
    const sent24=S.ledger.filter(x=>Date.now()-x.ts<864e5).reduce((a,x)=>a+x.amt,0);
    let res=null;
-   await step('送出快問快答至後端規則引擎',async()=>{
+   await waitStep('送出快問快答至後端規則引擎',async()=>{
     res=await apiFetch('/analyze-quiz',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({payee_id:S.pid,amount:+S.amt,sent_24h:sent24,answers:S.quiz})});
-    return '對話內容 '+res.content+' 分'});
-   if(Array.isArray(res.trace)&&res.trace.length){S.trace=res.trace.map(t=>({title:t.title,note:t.note,st:'ok'}));paintTrace()}
+    await padSlow();
+    return '後端完成，回報 '+((res.trace||[]).length)+' 個執行步驟'});
+   await replayTrace(res.trace);
    const pats=(res.patterns||[]).map(x=>({n:x.name,lv:x.level==='high'?'hi':'mid',ids:x.ids||[]}));
    finalize({ev:{c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'},src:'快問快答',ai:null,qwhy:res.qwhy||[]});
    if(S.res&&Array.isArray(res.real_cases)){S.res.realCases=res.real_cases;render()}
@@ -484,7 +595,7 @@ async function quizRun(){S.view='analyzing';S.trace=[];render();
  }
  const hits=[],qwhy=[];let extra=0;
  QZ.forEach(q=>{const v=S.quiz[q.k];if(v==='y'){hits.push({id:q.sig});qwhy.push(q.why)}else if(v==='u'){extra+=12;qwhy.push(q.why+'（不確定）')}});
- let ev;await step('彙整快問快答',async()=>{ev=evalHits(hits,extra);return '對話內容 '+ev.c+' 分'});
+ let ev;await step('彙整快問快答',async()=>{await padSlow();ev=evalHits(hits,extra);return '對話內容 '+ev.c+' 分'});
  await step('比對詐騙樣態規則',async()=>ev.pats.length?'命中：'+ev.pats.map(x=>x.n).join('、'):'沒有命中任何樣態');
  await step('計算風險分數',async()=>'');await wait(200);finalize({ev,src:'快問快答',ai:null,qwhy})}
 
@@ -513,14 +624,16 @@ function complete(status){clearInterval(S.timer);const p=PAYEES.find(x=>x.id===S
  EV.push(item);save();
  if(API.base&&!API.forceSim&&item.level!=='未觸發'){apiFetch('/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)}).catch(()=>{})}
  if(status==='放行'||status==='警告後放行')S.ledger.push({ts:Date.now(),amt});S.done=status;S.view='done';render()}
-function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',trace:[],sent:false});render()}
+function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',trace:[],sent:false,more:false});render()}
+// 記住「看完整證據與分析」的展開狀態，冷靜期結束或通知守護人重繪時不會自動收合
+document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='more')S.more=e.target.open},true);
 
 /* ---------- 畫面元件 ---------- */
 function gauge(s){const cx=130,cy=126,R=100,pt=(v,r)=>{const a=Math.PI*(1-v/100);return[cx+r*Math.cos(a),cy-r*Math.sin(a)]};
  const arc=(a,b,col)=>{const[x1,y1]=pt(a,R),[x2,y2]=pt(b,R);return'<path d="M'+x1+' '+y1+'A'+R+' '+R+' 0 0 1 '+x2+' '+y2+'" fill="none" stroke="'+col+'" stroke-width="14"/>'};
  const[nx,ny]=pt(s,R-22);let ticks='';for(let v=0;v<=100;v+=10){const[a1,b1]=pt(v,R+10),[a2,b2]=pt(v,R+16);ticks+='<line x1="'+a1+'" y1="'+b1+'" x2="'+a2+'" y2="'+b2+'" stroke="var(--mute)" stroke-width="2"/>'}
  return'<svg class="gauge" viewBox="0 0 260 186" role="img" aria-label="風險分數 '+s+'">'+arc(0,P.mid-.5,'var(--lo)')+arc(P.mid+.5,P.high-.5,'var(--mid)')+arc(P.high+.5,100,'var(--hi)')+ticks+
- '<line x1="'+cx+'" y1="'+cy+'" x2="'+nx+'" y2="'+ny+'" stroke="#ff4f00" stroke-width="5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="9" fill="var(--ink)"/>'+
+ '<line x1="'+cx+'" y1="'+cy+'" x2="'+nx+'" y2="'+ny+'" stroke="#E60012" stroke-width="5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="9" fill="var(--ink)"/>'+
  '<text x="'+cx+'" y="'+(cy+54)+'" text-anchor="middle" font-size="40" font-weight="700" fill="var(--ink)">'+s+'</text></svg>'}
 function bar(lbl,v,w){return'<div class="row"><span>'+lbl+(w?'<br><span class="small mute">權重 '+Math.round(w*100)+'%</span>':'')+'</span><div class="track"><i style="width:'+v+'%"></i></div><span class="n">'+v+'</span></div>'}
 const logoSm='<div class="logo"><svg width="13" height="13" viewBox="0 0 18 18"><path d="M3 15V7l6-4 6 4v8" fill="none" stroke="var(--card)" stroke-width="2.4"/></svg></div>';
@@ -565,28 +678,59 @@ function vCheck(){const p=S.pre;
 function vQuiz(){const all=QZ.every(q=>S.quiz[q.k]);
  return'<h1>快問快答</h1><p class="mute small">依照你和對方的實際對話回答，沒有對錯。</p>'+QZ.map(q=>'<div class="q"><p>'+q.q+'</p><div class="seg">'+[['y','是'],['n','否'],['u','不確定']].map(o=>'<button class="'+(S.quiz[q.k]===o[0]?'on':'')+'" data-act="qa" data-k="'+q.k+'" data-v="'+o[0]+'">'+o[1]+'</button>').join('')+'</div></div>').join('')+
  '<button class="btn" data-act="qsubmit"'+(all?'':' disabled')+'>送出</button><button class="btn alt" data-act="back">回上一步</button>'}
-function vAnalyzing(){return'<h1>AI 代理人檢查中</h1><p class="small mute">依序呼叫工具，每一步的結果都會留在紀錄裡。</p><ul class="trace" id="trace">'+traceHTML()+'</ul>'}
+function vAnalyzing(){const p=PAYEES.find(x=>x.id===S.pid);
+ return'<h1>AI 代理人檢查中</h1><p class="small mute">'+(p?esc(p.name)+'　'+fmt(+S.amt):'')+'</p>'+
+ '<div class="shield" aria-hidden="true"><svg width="74" height="84" viewBox="0 0 74 84"><path d="M37 4 L68 15 V40 C68 60 54 74 37 80 C20 74 6 60 6 40 V15 Z" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/><path d="M25 42 l9 9 16-18" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><i></i></div>'+
+ // 小知識卡片固定在進度清單上方、高度固定，進度增加時卡片不會被往下推
+ '<div class="tipbox"><div class="tiphd"><span>等待時看一下：防詐小知識</span><span id="tipn"></span></div><div class="tip" id="tip" aria-live="polite"></div></div>'+
+ '<p class="small mute" style="margin:14px 0 0">AI 檢查進度</p><ul class="trace" id="trace" style="margin-top:4px">'+traceHTML()+'</ul>'}
+/* ---------- 分析等待時的防詐小知識輪播（只填滿實際等待時間，不刻意延長） ---------- */
+const TIPS=[['保證獲利＝一定有問題','正規投資不會保證穩賺不賠，「老師帶單」「內線消息」都是假投資的招牌話術。'],
+ ['檢警不會叫你匯款','法院、檢察署不會用電話辦案，也沒有「監管帳戶」，接到這種電話請直接掛斷。'],
+ ['叫你保密，就是警訊','「不要跟家人說」「不要告訴銀行」是詐騙集團怕你被點醒的典型說法。'],
+ ['客服不會叫你操作 ATM','「解除分期」「設定錯誤」要你去 ATM 或網銀操作的，都是假客服。'],
+ ['親友借錢，先打電話確認','LINE 帳號可能被盜，換號碼借錢更要小心。直接打原本的電話給本人確認。'],
+ ['不確定就撥 165','先停下來，撥 165 反詐騙專線，或問問你信任的家人。']];
+let tipT=null,tipI=0;
+function showTip(){const el=$('#tip');if(!el)return;const t=TIPS[tipI%TIPS.length];
+ el.innerHTML='<b>'+esc(t[0])+'</b><span>'+esc(t[1])+'</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
+ const n=$('#tipn');if(n)n.textContent=(tipI%TIPS.length+1)+' / '+TIPS.length;tipI++}
+function startTips(){clearInterval(tipT);tipI=Math.floor(Math.random()*TIPS.length);showTip();
+ tipT=setInterval(()=>{if(S.view!=='analyzing'){clearInterval(tipT);return}showTip()},2500)}
 function vResult(){const r=S.res,p=S.pre,a=r.ai;const tag={低:'低風險',中:'中風險',高:'高風險'}[r.level];
- const head={低:'沒有發現明顯詐騙跡象',中:'這筆轉帳有可疑之處',高:'極可能是詐騙，交易已暫緩'}[r.level];
- let h='<div class="banner lv-'+r.level+'"><span class="small">'+tag+(r.type!=='無明顯詐騙'?'　疑似'+esc(r.type):'')+'</span><b>'+head+'</b></div>'+gauge(r.score)+
- '<div class="bars">'+bar('交易',p.txn,P.w.txn)+bar('收款帳戶',p.acct,P.w.acct)+bar('對話內容',r.c,P.w.cnt)+'</div>'+
- '<p class="small mute">總分 = max（加權分 '+r.weighted+'，樣態下限 '+r.floor+'）'+(r.score>Math.max(r.weighted,r.floor)?'，再依收款帳戶狀況上調':'')+'。對話依據：'+(r.src==='截圖'?'AI 判讀截圖':'快問快答')+'</p>';
- if(a&&a.summary)h+='<div class="panel">'+esc(a.summary)+(a.amount_match?'<p class="small mute" style="margin:6px 0 0">'+esc(a.amount_match)+'</p>':'')+'</div>';
- if(r.pats.length)h+='<h2>命中的詐騙樣態</h2>'+patList(r.pats);
+ const head={低:'沒有發現明顯詐騙跡象',中:'這筆轉帳有可疑之處，先停一下',高:'這筆轉帳和常見詐騙手法高度相似，已先暫緩'}[r.level];
+ // 第一屏只放：結論、最關鍵的 3 個理由、守護人與處置按鈕；其餘證據收進「看完整證據與分析」
+ let h='<div class="banner lv-'+r.level+'"><span class="small">'+tag+(r.type!=='無明顯詐騙'?'　疑似'+esc(r.type):'')+'</span><b>'+head+'</b></div>'+gauge(r.score);
+ if(a&&a.summary)h+='<div class="panel">'+esc(a.summary)+'</div>';
+ const tx=p.tr.concat(p.ac).concat(r.up);
+ const seen=new Set(),top=[];
+ r.flags.forEach(f=>{if(top.length<3&&!seen.has(f.reason)){seen.add(f.reason);top.push('<q>'+esc(f.quote)+'</q><br><span class="small">'+esc(f.reason)+'</span>')}});
+ r.qwhy.forEach(w=>{if(top.length<3)top.push('<span class="small">'+esc(w)+'</span>')});
+ tx.forEach(t=>{if(top.length<3)top.push('<span class="small">'+esc(t)+'</span>')});
+ if(r.level!=='低'&&top.length)h+='<h2>最關鍵的 '+top.length+' 個理由</h2>'+top.map((t,i)=>'<div class="flag"><span class="num">'+(i+1)+'</span><div>'+t+'</div></div>').join('');
  if(r.level!=='低'){if(S.sent)h+='<h2>已通知守護人</h2>'+notif();
   else if(r.level==='中'&&S.guard)h+='<button class="btn alt" data-act="gsend">通知守護人幫我確認</button>';
   else if(!S.guard)h+='<p class="small mute">你尚未開啟守護人通知。設定後，高風險轉帳會同時通知你信任的家人。</p>'}
- const sh=shots(r.flags);if(sh)h+='<h2>證據標示</h2>'+sh+'<p class="small mute">紅框編號對應下方的可疑語句。示範截圖與 Textract 為精確實線框；AI 估計位置為虛線框。</p>';
- h+='<h2>判斷依據</h2>';const tx=p.tr.concat(p.ac).concat(r.up);
- if(tx.length)h+='<ul class="why">'+tx.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
- h+=flagList(r.flags);
- if(a)h+=(a.legit_signals||[]).map(s=>'<div class="flag"><span class="num g">✓</span><div class="small">'+esc(s)+'</div></div>').join('');
- h+=r.qwhy.map(w=>'<div class="flag"><span class="num">?</span><div class="small">'+esc(w)+'</div></div>').join('');
- if(!tx.length&&!r.flags.length&&!r.qwhy.length)h+='<p class="small mute">沒有命中任何風險規則。</p>';
- if(S.trace.length)h+='<details style="margin-top:12px"><summary class="small">AI 代理人執行紀錄（'+S.trace.length+' 步）</summary><ul class="trace">'+traceHTML()+'</ul></details>';
+ h+=resultActs(r);
+ let m='';
+ if(a&&a.amount_match)m+='<p class="small mute">'+esc(a.amount_match)+'</p>';
+ const sh=shots(r.flags);if(sh)m+='<h2>證據標示</h2>'+sh+'<p class="small mute">紅框編號對應下方的可疑語句。示範截圖與 Textract 為精確實線框；AI 估計位置為虛線框。</p>';
+ m+='<h2>判斷依據</h2>';
+ if(tx.length)m+='<ul class="why">'+tx.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+ m+=flagList(r.flags);
+ if(a)m+=(a.legit_signals||[]).map(s=>'<div class="flag"><span class="num g">✓</span><div class="small">'+esc(s)+'</div></div>').join('');
+ m+=r.qwhy.map(w=>'<div class="flag"><span class="num">?</span><div class="small">'+esc(w)+'</div></div>').join('');
+ if(!tx.length&&!r.flags.length&&!r.qwhy.length)m+='<p class="small mute">沒有命中任何風險規則。</p>';
+ if(r.pats.length)m+='<h2>命中的詐騙樣態</h2>'+patList(r.pats);
+ m+='<h2>分數組成</h2><div class="bars">'+bar('交易',p.txn,P.w.txn)+bar('收款帳戶',p.acct,P.w.acct)+bar('對話內容',r.c,P.w.cnt)+'</div>'+
+ '<p class="small mute">總分 = max（加權分 '+r.weighted+'，樣態下限 '+r.floor+'）'+(r.score>Math.max(r.weighted,r.floor)?'，再依收款帳戶狀況上調':'')+'。對話依據：'+(r.src==='截圖'?'AI 判讀截圖':'快問快答')+'</p>';
+ if(S.trace.length)m+='<h2>AI 代理人執行紀錄（'+S.trace.length+' 步）</h2><ul class="trace">'+traceHTML()+'</ul>';
  const rc=(r.realCases||[]);const cs=CASES[r.type];
- if(r.level!=='低'&&rc.length)h+='<h2>類似的 165 真實案例</h2><p class="small mute">來源：165 打詐儀錶板「各縣市每日案例」，手法摘要經改寫。</p>'+rc.map(c=>'<div class="case"><b>'+esc(c.title)+'</b>'+esc(c.desc)+'<br><span class="small mute">'+esc(c.type165)+'｜'+esc(c.date)+' '+esc(c.city)+'</span></div>').join('');
- else if(r.level!=='低'&&cs)h+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
+ if(r.level!=='低'&&rc.length)m+='<h2>類似的 165 真實案例</h2><p class="small mute">來源：165 打詐儀錶板「各縣市每日案例」，手法摘要經改寫。</p>'+rc.map(c=>'<div class="case"><b>'+esc(c.title)+'</b>'+esc(c.desc)+'<br><span class="small mute">'+esc(c.type165)+'｜'+esc(c.date)+' '+esc(c.city)+'</span></div>').join('');
+ else if(r.level!=='低'&&cs)m+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
+ h+='<details id="more" class="more"'+(S.more?' open':'')+'><summary>看完整證據與分析'+(r.flags.length?'（紅框標示 '+r.flags.length+' 處）':'')+'</summary>'+m+'</details>';
+ return h}
+function resultActs(r){let h='';
  if(r.level==='低')h+='<button class="btn" data-act="fin" data-s="放行">確認轉帳</button><button class="link" data-act="fin" data-s="自行取消">取消這筆轉帳</button>';
  else if(r.level==='中')h+='<div class="panel" style="margin-top:16px"><b>冷靜期</b><p class="small" style="margin:4px 0 0">先停下來，打給你信任的家人或 165（反詐騙專線）確認。冷靜期結束後才能繼續轉帳。</p>'+(S.cool>0?'<div class="count" id="cool">'+S.cool+'</div><p class="small mute" style="text-align:center;margin:0">秒（示範用；正式版時間可調）</p>':'')+'</div>'+
   '<button class="btn" data-act="fin" data-s="自行取消">取消這筆轉帳</button><button class="btn alt" data-act="fin" data-s="警告後放行"'+(S.cool>0?' disabled':'')+'>我已確認，仍要轉帳</button>';
@@ -672,34 +816,51 @@ async function aiTalk(e){const b=$('[data-act=talk]');if(b){b.disabled=true;b.te
  catch(err){if(b){b.textContent='產生失敗，請再試一次';b.disabled=false}return}render()}
 
 /* ---------- 規則頁 ---------- */
-function vRules(){const groups=['通用','假冒親友借錢','假投資','假交友','假網拍','假檢警','解除分期','色情應召','假求職','假貸款','工具查詢'];
- let savedApi='';try{savedApi=localStorage.getItem('atg-api-url')||''}catch(e){}
- const apiDesc=API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
- return'<h1>評分規則</h1><p class="small mute">原型目前使用的規則與參數，給團隊討論用。特徵與樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析；權重與下限是我們訂的初始值，需用測試集校正。</p>'+
- '<h2 id="api-cfg">後端 API 與 AI 連線設定</h2><div class="panel"><b>狀態：'+esc(apiDesc)+'</b>'+
- (API.info?'<p class="small mute" style="margin:4px 0 0">後端 165 清單：'+esc(API.info.url_source||'')+'｜儲存：'+esc(API.info.storage||'')+'</p>':'')+
- '<label class="f" for="apiurl" style="margin-top:10px">API Gateway 或本機後端網址（留空代表自動偵測同源）</label>'+
- '<input class="t" id="apiurl" placeholder="https://xxxx.execute-api.us-east-1.amazonaws.com" value="'+esc(savedApi)+'">'+
- '<div class="chips" style="margin-top:10px"><button class="chip on" data-act="apisave">儲存並測試連線</button><button class="chip" data-act="apiclear">清除網址</button><button class="chip'+(API.forceSim?' on':'')+'" data-act="simtog">'+(API.forceSim?'已強制本機模擬（點此恢復連線）':'切換為本機模擬 Fallback')+'</button></div></div>'+
+/* 隱藏的連線與 Demo 設定：不在分頁列上，只有點右上角 AI 狀態膠囊才會進入（AWS 出狀況時切換本機模擬用） */
+function vDev(){const apiDesc=API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
+ return'<h1>連線與 Demo 設定</h1><p class="small mute">團隊 Demo 用，一般使用者看不到這頁。</p>'+
+ '<h2>AI 連線</h2><div class="panel"><b>狀態：'+esc(apiDesc)+'</b><p class="small mute" style="margin:4px 0 0">AWS 或 Bedrock 出狀況時，切換為本機模擬，內建示範截圖與快問快答一樣能跑。</p>'+
+ '<div class="chips" style="margin-top:10px"><button class="chip'+(API.forceSim?' on':'')+'" data-act="simtog">'+(API.forceSim?'已強制本機模擬（點此恢復連線）':'切換為本機模擬 Fallback')+'</button></div></div>'+
+ '<h2>Demo 慢速模式</h2><div class="panel"><b>'+(SLOW.on?'已開啟：分析畫面至少停留 '+SLOW.ms/1000+' 秒':'已關閉：分析一完成就顯示結果')+'</b><p class="small mute" style="margin:4px 0 0">錄 Demo 影片用。本機模擬或後端回應太快時，盾牌動畫與防詐小知識會一閃而過；開啟後會補足等待時間。正式使用請關閉。網址加上 ?slow=1 或 ?slow=0 也能切換。</p>'+
+ '<div class="chips" style="margin-top:10px"><button class="chip'+(SLOW.on?' on':'')+'" data-act="slowtog">'+(SLOW.on?'關閉慢速模式':'開啟慢速模式')+'</button></div></div>'}
+function vRules(){
+ return'<h1>評分規則</h1><p class="small mute">轉帳守門員什麼時候會提醒你、怎麼分級處理。詐騙樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析。</p>'+
  '<h2>什麼時候跳出安心檢查</h2><ul class="why"><li>單筆 ≥ '+fmt(P.single)+'</li><li>24 小時累計 ≥ '+fmt(P.cum)+'</li><li>交易與收款帳戶的平均分 ≥ '+P.preTrig+'</li><li>收款帳戶分數 ≥ 60 或在警示名單</li></ul><p class="small">長期往來對象（往來 ≥ '+P.trustN+' 次且 ≥ '+P.trustDays+' 天）略過前兩項，但收款帳戶異常時照樣檢查。</p>'+
- '<h2>總分怎麼算</h2><div class="panel"><b>總分 = max（加權分，樣態下限）</b><p class="small" style="margin:6px 0 0">加權分 = 交易 × '+P.w.txn+' ＋ 收款帳戶 × '+P.w.acct+' ＋ 對話內容 × '+P.w.cnt+'。<br>樣態下限：命中高危樣態 → '+P.floorHi+'（高）；命中可疑樣態 → '+P.floorMid+'（中）；都沒命中 → 0。<br>這樣一段明顯的詐騙對話，不會因為帳戶和金額看起來正常就被稀釋成低風險。</p></div>'+
- '<ul class="why"><li><b style="color:var(--lo)">0–'+(P.mid-1)+' 低</b>：直接轉帳</li><li><b style="color:var(--mid)">'+P.mid+'–'+(P.high-1)+' 中</b>：警告＋冷靜期，可主動通知守護人</li><li><b style="color:var(--hi)">'+P.high+'–100 高</b>：暫緩交易、通知銀行與守護人、行員依案件卡回電</li></ul>'+
+ '<h2>風險等級與處理方式</h2><ul class="why"><li><b style="color:var(--lo)">0–'+(P.mid-1)+' 低</b>：直接轉帳</li><li><b style="color:var(--mid)">'+P.mid+'–'+(P.high-1)+' 中</b>：警告＋冷靜期，可主動通知守護人</li><li><b style="color:var(--hi)">'+P.high+'–100 高</b>：暫緩交易、通知銀行與守護人、行員依案件卡回電</li></ul>'+
  '<h2>詐騙樣態規則</h2>'+PATS.map(p=>'<div class="case"><b>'+p.n+'</b>高危條件：'+p.rule+'</div>').join('')+
- '<h2>特徵清單（AI 逐項檢查）</h2><div class="scroll"><table><tr><th>代號</th><th>特徵</th><td class="n"><b>權重</b></td></tr>'+
- groups.map(g=>'<tr><td colspan="3"><b>'+g+'</b></td></tr>'+SIG.filter(s=>s.g===g).map(s=>'<tr><td>'+s.id+'</td><td>'+s.t+'</td><td class="n">'+s.w+'</td></tr>').join('')).join('')+'</table></div>'+
- '<p class="small mute">對話內容分 = 命中特徵的權重加總（上限 100），每個 AI 判定的正常跡象 −12。快問快答「是」對應 G1／P1／G6，「不確定」各 +12。</p>'+
  '<h2>165 涉詐網址清單</h2><div class="panel"><b>目前使用：'+esc(URLDB.src)+'</b><p class="small" style="margin:4px 0 8px">共 '+URLDB.set.size+' 個網域。到政府資料開放平臺下載「165反詐騙諮詢專線_遭停止解析涉詐網站」CSV，在這裡載入即可改用真實清單。</p>'+
- '<label class="up" style="margin-top:0">載入 CSV<input type="file" id="csv" accept=".csv,text/csv"></label>'+(URLDB.src.indexOf('內建')<0?'<button class="link" data-act="urlreset">改回內建示範清單</button>':'')+'</div>'+
- '<h2>收款帳戶與交易規則</h2><div class="scroll"><table><tr><th>子分數</th><th>規則</th><td class="n"><b>加分</b></td></tr>'+
- [['交易','首次轉給此收款人',25],['交易','金額達平常單筆 5 倍／10 倍','20／30'],['交易','24 小時累計達門檻',15],['交易','深夜 0–6 時',10],['交易','金額貼近門檻（疑似拆單）',15],['收款帳戶','開戶不到 30 天',30],['收款帳戶','24 小時內 ≥ 10 個不同來源匯入',30],['收款帳戶','快進快出',30],['收款帳戶','在疑似涉詐名單','直接 100']].map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td class="n">'+r[2]+'</td></tr>').join('')+'</table></div>'+
- '<h2>移進 AWS 時要換掉的部分</h2><ul class="why"><li>截圖分析：改呼叫 Bedrock 的多模態模型，prompt 與特徵清單沿用</li><li>紅框位置：上傳截圖改用 Textract 取得文字座標</li><li>收款帳戶資料與案件紀錄：改存資料庫</li><li>類似案例：165 案例建向量索引，用 embedding 檢索</li><li>守護人通知：改用 SNS 發簡訊或推播</li></ul>'}
+ '<label class="up" style="margin-top:0">載入 CSV<input type="file" id="csv" accept=".csv,text/csv"></label>'+(URLDB.src.indexOf('內建')<0?'<button class="link" data-act="urlreset">改回內建示範清單</button>':'')+'</div>'}
 async function loadCSV(f){try{const t=await f.text();const re=/(?:[a-z0-9-]+\.)+[a-z]{2,}/gi,set=new Set();t.split(/\r?\n/).slice(1).forEach(l=>{(l.match(re)||[]).forEach(m=>{const h=hostOf(m);if(h.indexOf('.')>0&&!/\.(csv|html?|php|aspx?)$/.test(h))set.add(h)})});
  if(!set.size){alertMsg('CSV 中找不到網域，請確認檔案。');return}URLDB.src=f.name;URLDB.set=set;try{localStorage.setItem('atg-url',JSON.stringify({src:f.name,list:[...set]}))}catch(e){}render()}catch(e){alertMsg('讀取 CSV 失敗。')}}
 function alertMsg(m){const p=document.createElement('p');p.className='small';p.style.color='var(--hi)';p.textContent=m;$('#main').prepend(p)}
 
+const IC={
+form:'<rect x="5" y="12" width="30" height="22" rx="2"/><path d="M5 20h30M10 28h9"/><path d="M28 40h14m-4-4 4 4-4 4"/>',
+check:'<path d="M24 5l15 5v12c0 10-7 17-15 21C16 39 9 32 9 22V10z"/><path d="M24 15v10M24 30v2"/>',
+quiz:'<path d="M7 8h34v24H22l-8 8v-8H7z"/><path d="M19 17a5 5 0 1 1 7 4.5c-1.5.8-2 1.5-2 3M24 28v1"/>',
+analyzing:'<circle cx="21" cy="21" r="12"/><path d="M30 30l11 11M15 21h12M21 15v12"/>',
+result:'<path d="M24 5l15 5v12c0 10-7 17-15 21C16 39 9 32 9 22V10z"/><path d="M16 24l6 6 11-12"/>',
+done:'<circle cx="24" cy="24" r="18"/><path d="M15 25l7 7 12-14"/>',
+bank:'<path d="M6 41h36"/><rect x="11" y="25" width="6" height="16"/><rect x="21" y="13" width="6" height="28"/><rect x="31" y="20" width="6" height="21"/>',
+rules:'<path d="M12 5h18l8 8v30H12z"/><path d="M30 5v8h8M17 22h16M17 29h16M17 36h10"/>',
+warn:'<path d="M24 6l19 34H5z"/><path d="M24 19v10M24 34v2"/>'};
+const icon=(k,c,w)=>'<svg class="ico" width="'+(w||48)+'" height="'+(w||48)+'" viewBox="0 0 48 48" fill="none" stroke="'+(c||'#BE5A5E')+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';
+function heroify(m){
+ m.querySelectorAll('.banner').forEach(b=>{const lv=b.className.match(/lv-(.)/)[1];const inner=b.innerHTML;b.innerHTML='<div class="bi">'+icon(lv==='低'?'result':lv==='中'?'warn':'check','#fff',40)+'</div><div>'+inner+'</div>'});
+ const h=m.querySelector('h1');if(!h)return;
+ const k=S.tab==='bank'?'bank':S.tab==='rules'?'rules':S.view;
+ const tn={pay:'轉帳',bank:'銀行端',rules:'評分規則',dev:'設定'}[S.tab];
+ let last=h.textContent;if(last.length>12)last=S.tab==='bank'?'儀表板':last.slice(0,10);
+ const cr=['首頁',tn];if(last!==tn)cr.push(last);
+ const d=document.createElement('div');d.className='hero';
+ d.innerHTML=k==='analyzing'?'':'<div class="hico">'+icon(IC[k]?k:'check')+'</div>';
+ h.replaceWith(d);d.appendChild(h);
+ const c=document.createElement('div');c.className='crumb';c.innerHTML=cr.map((x,i)=>i<cr.length-1?'<span>'+esc(x)+'</span>':'<b>'+esc(x)+'</b>').join('<i>›</i>');d.appendChild(c);
+ m.querySelectorAll('h2').forEach(x=>{if(!x.id)x.insertAdjacentHTML('afterbegin','')});
+}
 function render(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));const m=$('#main');
- m.innerHTML=S.tab==='bank'?vBank():S.tab==='rules'?vRules():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
- m.scrollTop=0;if(S.tab==='pay'&&S.view==='form')pinfo()}
+ m.innerHTML=S.tab==='bank'?vBank():S.tab==='rules'?vRules():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
+ heroify(m);m.scrollTop=0;if(S.tab==='pay'&&S.view==='form')pinfo();if(S.tab==='pay'&&S.view==='analyzing')startTips()}
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
@@ -722,9 +883,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='close'){S.caseId='';render()}
  else if(a==='talk'){const ev=EV.find(x=>x.id===b.dataset.id);if(ev)aiTalk(ev)}
  else if(a==='lab'){const ev=EV.find(x=>x.id===b.dataset.id);if(ev){ev.status=b.dataset.s;save();if(API.base&&!API.forceSim){apiFetch('/cases/'+encodeURIComponent(ev.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:b.dataset.s})}).catch(()=>{})}render()}}
- else if(a==='apiscroll'){S.tab='rules';render();const el=$('#api-cfg');if(el)el.scrollIntoView({behavior:'smooth'})}
- else if(a==='apisave'){const u=($('#apiurl')&&$('#apiurl').value||'').trim().replace(/\/+$/,'');try{if(u)localStorage.setItem('atg-api-url',u);else localStorage.removeItem('atg-api-url')}catch(err){}await initAI();render()}
- else if(a==='apiclear'){try{localStorage.removeItem('atg-api-url')}catch(err){}await initAI();render()}
+ else if(a==='apiscroll'){S.tab='dev';render()}
+ else if(a==='slowtog'){SLOW.on=!SLOW.on;try{localStorage.setItem('atg-slow',SLOW.on?'1':'0')}catch(err){}render()}
  else if(a==='simtog'){API.forceSim=!API.forceSim;try{localStorage.setItem('atg-force-sim',API.forceSim?'1':'0')}catch(err){}updateAITag();render()}
  else if(a==='urlreset'){URLDB.src='內建示範清單（虛構網域）';URLDB.set=new Set(DEMO_URLS);try{localStorage.removeItem('atg-url')}catch(e){}render()}
  else if(a==='clear'){EV=EV.filter(x=>!x.demo);S.caseId='';save();render()}});

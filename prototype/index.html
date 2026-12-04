@@ -103,6 +103,9 @@ ul.why{padding-left:20px;margin:6px 0}
 .notif p{margin:6px 0 0;font-size:14px}
 .case{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
 .case b{display:block}
+.case.story{border-left:4px solid var(--hi);background:var(--sub)}
+.case .meta{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+.case .loss{display:inline-block;margin-top:6px;font-weight:700;color:var(--hi)}
 .count{font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .kpi{background:var(--sub);border-radius:12px;padding:10px}
@@ -275,15 +278,16 @@ function evalHits(hits,extra){const h={};hits.forEach(x=>{if(SG[x.id])h[x.id]=tr
 const QZ=[{k:'secret',q:'對方是否要求你保密，或叫你不要告訴銀行、家人？',why:'對方要求保密',sig:'G1'},
  {k:'auth',q:'對方是否自稱檢警、政府機關、銀行或電商客服？',why:'對方自稱公務機關或客服',sig:'P1'},
  {k:'profit',q:'對方是否保證獲利，或說要先付錢才能領錢、解除設定？',why:'保證獲利或要求先付費',sig:'G6'}];
-const CASES={
- '假投資':[['「老師帶單」投資群組','被拉進投資群組，助理以內線消息、保證獲利誘導入金，初期讓人小額出金取信，之後以保證金、稅金名義要求加碼。'],['假平台無法出金','平台顯示獲利數倍，申請出金時被要求先繳「解凍金」或「所得稅」，越匯越多。']],
- '假檢警':[['假冒地檢署「監管帳戶」','自稱檢警告知帳戶涉洗錢，以偵查不公開要求保密，指示把存款轉入「監管帳戶」或交出金融卡。'],['假冒醫院或戶政轉接','自稱醫院或戶政人員說證件遭冒用，轉接假警察做視訊筆錄，再要求匯款「核對資金」。']],
- '假網拍':[['假買家要求「簽署金流」','在二手平台賣東西，假買家稱無法下單，傳來假賣貨便連結，再由假客服、假銀行專員要求轉帳「認證」。'],['假贈物真詐財','社群貼文說免費送東西，只要付運費，接著跳出「需實名認證」，再用情緒勒索逼你照做。']],
- '解除分期':[['假客服解除分期','假冒電商客服稱訂單誤設為分期，轉接假銀行人員，要求操作 ATM 或網銀「解除」。']],
- '假冒親友借錢':[['LINE 帳號被盜借錢','親友的 LINE 被盜，對方用「在忙嗎」開場，再以急用為由借錢，並說不方便講電話。'],['「我換號碼了」','自稱子女或親戚換了新號碼、要重加 LINE，之後以周轉為由借錢。']],
- '假交友':[['交友軟體投資詐騙','網友培養感情後推薦投資或購物平台，要求匯款儲值。']],
- '色情應召':[['會員認證補款','以快速約會廣告吸引，要求先繳會員費、保證金，再以「操作錯誤」要求不斷補款。']],
- '假求職':[['打工要交提款卡','以家庭代工、打字工為名，要求寄出提款卡和密碼，帳戶隨即被拿去當人頭帳戶。']]};
+const CASES={ // 離線示意案例：依刑事局公布手法改寫，人名年齡為化名、金額為示意
+ '假投資':[['52 歲的陳先生（化名）被拉進「老師帶單」投資群組，助理報內線消息、保證獲利，前幾次讓他小額出金取信，之後以保證金、稅金名義要他一再加碼。','180 萬'],['47 歲的林小姐（化名）在投資平台上看到帳面獲利好幾倍，申請出金時卻被要求先繳「解凍金」和「所得稅」，越匯越多。','95 萬']],
+ '假檢警':[['71 歲的王伯伯（化名）接到自稱地檢署的電話，說他帳戶涉洗錢、偵查不公開要保密，要他把存款轉進「監管帳戶」。','260 萬'],['66 歲的黃媽媽（化名）被「醫院」告知證件遭冒用，電話轉接假警察做視訊筆錄，再要她匯款「核對資金」。','140 萬']],
+ '假網拍':[['29 歲的張小姐（化名）在二手平台賣包，假買家說無法下單、傳來假賣貨便連結，再由假客服和假銀行專員要她轉帳「簽署金流」。','5.8 萬'],['35 歲的劉先生（化名）看到免費送東西的貼文只要付運費，接著跳出「需實名認證」，對方再用情緒勒索逼他照做。','3.2 萬']],
+ '解除分期':[['33 歲的吳小姐（化名）接到假冒電商客服的電話，說訂單誤設成分期，轉接假銀行人員後照指示操作網銀「解除」。','12 萬']],
+ '假冒親友借錢':[['74 歲的李阿嬤（化名）收到「孫子」LINE 說在忙、不方便講電話，接著說急用要先借錢，帳號是朋友的戶頭；孫子的 LINE 其實被盜了。','10 萬'],['68 歲的蔡伯伯（化名）接到「兒子」說換了新號碼要重加 LINE，隔天就說要周轉、很快還。','30 萬']],
+ '假交友':[['44 歲的許小姐（化名）跟交友軟體認識的網友聊了兩個月，對方推薦她在購物平台儲值當「投資」，最後連人帶平台都消失了。','65 萬']],
+ '色情應召':[['30 歲的鄭先生（化名）被快速約會廣告吸引，先繳會員費、保證金，又被說「操作錯誤」要不斷補款才能退錢。','8 萬']],
+ '假求職':[['21 歲的周同學（化名）應徵家庭代工，被要求寄出提款卡和密碼，帳戶隨即被拿去當人頭帳戶。','帳戶遭警示']],
+ '假貸款':[['39 歲的楊先生（化名）急著借錢，網路貸款業者要他先寄金融卡、付手續費，錢沒借到，帳戶反而被警示。','帳戶遭警示']]};
 const OPEN='您好，我是示範銀行的關懷專員。系統剛剛偵測到您有一筆轉帳需要跟您確認，這是為了保護您的存款，耽誤您兩分鐘。';
 const TALK={
  '假投資':[['這筆錢是要投資什麼？是朋友介紹，還是網路上認識的老師或群組？','對方有沒有保證獲利，或說名額有限要快點匯？','之前有沒有成功出金？出金時是不是被要求先繳費？'],'正規投資不會保證獲利，也不會要您匯到個人帳戶。建議先暫停，我可以陪您一起打 165 查證。'],
@@ -588,8 +592,9 @@ function vResult(){const r=S.res,p=S.pre,a=r.ai;const tag={低:'低風險',中:'
  if(!tx.length&&!r.flags.length&&!r.qwhy.length)h+='<p class="small mute">沒有命中任何風險規則。</p>';
  if(S.trace.length)h+='<details style="margin-top:12px"><summary class="small">AI 代理人執行紀錄（'+S.trace.length+' 步）</summary><ul class="trace">'+traceHTML()+'</ul></details>';
  const rc=(r.realCases||[]);const cs=CASES[r.type];
- if(r.level!=='低'&&rc.length)h+='<h2>類似的 165 真實案例</h2><p class="small mute">來源：165 打詐儀錶板「各縣市每日案例」，手法摘要經改寫。</p>'+rc.map(c=>'<div class="case"><b>'+esc(c.title)+'</b>'+esc(c.desc)+'<br><span class="small mute">'+esc(c.type165)+'｜'+esc(c.date)+' '+esc(c.city)+'</span></div>').join('');
- else if(r.level!=='低'&&cs)h+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
+ if(r.level!=='低'&&rc.length)h+='<h2>和你很像的真實案例</h2>'+rc.map(c=>'<div class="case story"><span class="meta">'+esc(c.city)+'｜'+esc(c.date_ad||c.date)+' 165 公布｜'+esc(c.type165)+'</span>'+esc(c.story||c.desc)+(c.loss?'<br><span class="loss">損失：'+esc(c.loss)+(c.loss_src==='示意'?'*':'')+'</span>':'')+'</div>').join('')+
+  '<p class="small mute">依 165 打詐儀錶板「各縣市每日案例」改寫；人名、年齡為化名，標 * 的金額為示意。</p>';
+ else if(r.level!=='低'&&cs)h+='<h2>和你很像的案例</h2>'+cs.map(c=>'<div class="case story">'+c[0]+'<br><span class="loss">損失：'+c[1]+'*</span></div>').join('')+'<p class="small mute">示意案例：依刑事局公布的手法改寫，人名、年齡為化名，金額為示意。</p>';
  if(r.level==='低')h+='<button class="btn" data-act="fin" data-s="放行">確認轉帳</button><button class="link" data-act="fin" data-s="自行取消">取消這筆轉帳</button>';
  else if(r.level==='中')h+='<div class="panel" style="margin-top:16px"><b>冷靜期</b><p class="small" style="margin:4px 0 0">先停下來，打給你信任的家人或 165（反詐騙專線）確認。冷靜期結束後才能繼續轉帳。</p>'+(S.cool>0?'<div class="count" id="cool">'+S.cool+'</div><p class="small mute" style="text-align:center;margin:0">秒（示範用；正式版時間可調）</p>':'')+'</div>'+
   '<button class="btn" data-act="fin" data-s="自行取消">取消這筆轉帳</button><button class="btn alt" data-act="fin" data-s="警告後放行"'+(S.cool>0?' disabled':'')+'>我已確認，仍要轉帳</button>';

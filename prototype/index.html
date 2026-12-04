@@ -115,10 +115,13 @@ ul.why{padding-left:20px;margin:6px 0}
 .notif p{margin:6px 0 0;font-size:14px}
 .case{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
 .case b{display:block}
+.case.story{border-left:4px solid var(--hi);background:var(--sub)}
+.case .meta{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+.case .loss{display:inline-block;margin-top:6px;font-weight:700;color:var(--hi)}
 .count{font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.kpi{background:var(--sub);border-radius:12px;padding:10px 12px}
-.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi{background:var(--sub);border-radius:12px;padding:10px}
+.kpi b{display:block;font-size:clamp(15px,4vw,18px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi span{font-size:13px;color:var(--mute)}
 .kpi.hl{background:var(--ink);color:var(--card)}
 .kpi.hl span{color:inherit;opacity:.75}
@@ -271,7 +274,7 @@ ul.why li::before{content:"•";margin-right:6px;color:var(--red)}
     <p>大額或可疑轉帳送出前，AI 代理人讀取對話截圖、查詢 165 涉詐網址清單與收款帳戶，算出詐騙風險並分級處置；高風險時同時通知守護人與銀行行員。</p>
     <h2>Demo 指南</h2>
     <ol id="guide"></ol>
-    <p class="note">原型說明：收款帳戶資料、銀行端歷史紀錄、類似案例都是示意用的模擬內容；示範截圖是虛構對話，內建的涉詐網域清單也是虛構的，可在「評分規則」載入 165 官方 CSV。截圖分析使用真的 AI，正式版移到 AWS 後改接 Bedrock。</p>
+    <p class="note">資料聲明：收款帳戶資料、銀行端歷史紀錄與示範截圖皆為虛構模擬內容，不含任何真實個資；後端已串接 Amazon Bedrock 多模態判讀、165 官方涉詐網域清單與 165 改寫案例庫，離線開啟時亦可使用內建示範清單與模擬模式。</p>
   </section>
 </div>
 <script>
@@ -372,15 +375,16 @@ function evalHits(hits,extra){const h={};hits.forEach(x=>{if(SG[x.id])h[x.id]=tr
 const QZ=[{k:'secret',q:'對方是否要求你保密，或叫你不要告訴銀行、家人？',why:'對方要求保密',sig:'G1'},
  {k:'auth',q:'對方是否自稱檢警、政府機關、銀行或電商客服？',why:'對方自稱公務機關或客服',sig:'P1'},
  {k:'profit',q:'對方是否保證獲利，或說要先付錢才能領錢、解除設定？',why:'保證獲利或要求先付費',sig:'G6'}];
-const CASES={
- '假投資':[['「老師帶單」投資群組','被拉進投資群組，助理以內線消息、保證獲利誘導入金，初期讓人小額出金取信，之後以保證金、稅金名義要求加碼。'],['假平台無法出金','平台顯示獲利數倍，申請出金時被要求先繳「解凍金」或「所得稅」，越匯越多。']],
- '假檢警':[['假冒地檢署「監管帳戶」','自稱檢警告知帳戶涉洗錢，以偵查不公開要求保密，指示把存款轉入「監管帳戶」或交出金融卡。'],['假冒醫院或戶政轉接','自稱醫院或戶政人員說證件遭冒用，轉接假警察做視訊筆錄，再要求匯款「核對資金」。']],
- '假網拍':[['假買家要求「簽署金流」','在二手平台賣東西，假買家稱無法下單，傳來假賣貨便連結，再由假客服、假銀行專員要求轉帳「認證」。'],['假贈物真詐財','社群貼文說免費送東西，只要付運費，接著跳出「需實名認證」，再用情緒勒索逼你照做。']],
- '解除分期':[['假客服解除分期','假冒電商客服稱訂單誤設為分期，轉接假銀行人員，要求操作 ATM 或網銀「解除」。']],
- '假冒親友借錢':[['LINE 帳號被盜借錢','親友的 LINE 被盜，對方用「在忙嗎」開場，再以急用為由借錢，並說不方便講電話。'],['「我換號碼了」','自稱子女或親戚換了新號碼、要重加 LINE，之後以周轉為由借錢。']],
- '假交友':[['交友軟體投資詐騙','網友培養感情後推薦投資或購物平台，要求匯款儲值。']],
- '色情應召':[['會員認證補款','以快速約會廣告吸引，要求先繳會員費、保證金，再以「操作錯誤」要求不斷補款。']],
- '假求職':[['打工要交提款卡','以家庭代工、打字工為名，要求寄出提款卡和密碼，帳戶隨即被拿去當人頭帳戶。']]};
+const CASES={ // 離線示意案例：依刑事局公布手法改寫，人名年齡為化名、金額為示意
+ '假投資':[['52 歲的陳先生（化名）被拉進「老師帶單」投資群組，助理報內線消息、保證獲利，前幾次讓他小額出金取信，之後以保證金、稅金名義要他一再加碼。','180 萬'],['47 歲的林小姐（化名）在投資平台上看到帳面獲利好幾倍，申請出金時卻被要求先繳「解凍金」和「所得稅」，越匯越多。','95 萬']],
+ '假檢警':[['71 歲的王伯伯（化名）接到自稱地檢署的電話，說他帳戶涉洗錢、偵查不公開要保密，要他把存款轉進「監管帳戶」。','260 萬'],['66 歲的黃媽媽（化名）被「醫院」告知證件遭冒用，電話轉接假警察做視訊筆錄，再要她匯款「核對資金」。','140 萬']],
+ '假網拍':[['29 歲的張小姐（化名）在二手平台賣包，假買家說無法下單、傳來假賣貨便連結，再由假客服和假銀行專員要她轉帳「簽署金流」。','5.8 萬'],['35 歲的劉先生（化名）看到免費送東西的貼文只要付運費，接著跳出「需實名認證」，對方再用情緒勒索逼他照做。','3.2 萬']],
+ '解除分期':[['33 歲的吳小姐（化名）接到假冒電商客服的電話，說訂單誤設成分期，轉接假銀行人員後照指示操作網銀「解除」。','12 萬']],
+ '假冒親友借錢':[['74 歲的李阿嬤（化名）收到「孫子」LINE 說在忙、不方便講電話，接著說急用要先借錢，帳號是朋友的戶頭；孫子的 LINE 其實被盜了。','10 萬'],['68 歲的蔡伯伯（化名）接到「兒子」說換了新號碼要重加 LINE，隔天就說要周轉、很快還。','30 萬']],
+ '假交友':[['44 歲的許小姐（化名）跟交友軟體認識的網友聊了兩個月，對方推薦她在購物平台儲值當「投資」，最後連人帶平台都消失了。','65 萬']],
+ '色情應召':[['30 歲的鄭先生（化名）被快速約會廣告吸引，先繳會員費、保證金，又被說「操作錯誤」要不斷補款才能退錢。','8 萬']],
+ '假求職':[['21 歲的周同學（化名）應徵家庭代工，被要求寄出提款卡和密碼，帳戶隨即被拿去當人頭帳戶。','帳戶遭警示']],
+ '假貸款':[['39 歲的楊先生（化名）急著借錢，網路貸款業者要他先寄金融卡、付手續費，錢沒借到，帳戶反而被警示。','帳戶遭警示']]};
 const OPEN='您好，我是示範銀行的關懷專員。系統剛剛偵測到您有一筆轉帳需要跟您確認，這是為了保護您的存款，耽誤您兩分鐘。';
 const TALK={
  '假投資':[['這筆錢是要投資什麼？是朋友介紹，還是網路上認識的老師或群組？','對方有沒有保證獲利，或說名額有限要快點匯？','之前有沒有成功出金？出金時是不是被要求先繳費？'],'正規投資不會保證獲利，也不會要您匯到個人帳戶。建議先暫停，我可以陪您一起打 165 查證。'],
@@ -411,7 +415,8 @@ const hostOf=u=>String(u).trim().toLowerCase().replace(/^[a-z]+:\/\//,'').replac
 function urlHit(u){const h=hostOf(u);if(!h)return false;const ps=h.split('.');for(let i=0;i<ps.length-1;i++)if(URLDB.set.has(ps.slice(i).join('.')))return true;return false}
 
 /* ---------- 狀態 ---------- */
-const S={tab:'pay',view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,cool:0,ledger:[],ai:null,err:'',trace:[],caseId:'',guard:GUARD.on,sent:false};
+const S={tab:'pay',view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,cool:0,ledger:[],ai:null,err:'',formErr:'',trace:[],caseId:'',guard:GUARD.on,sent:false};
+const availBal=()=>Math.max(0,ME.bal-S.ledger.reduce((a,x)=>a+x.amt,0));
 let EV=[];
 
 function seed(){let s=20261204;const r=()=>(s=s*16807%2147483647)/2147483647;const pick=(a,w)=>{let x=r(),i=0;for(;i<a.length-1;i++){x-=w[i];if(x<0)break}return a[i]};
@@ -620,11 +625,12 @@ async function drawShot(key){try{await document.fonts.ready}catch(e){}const sh=S
 /* ---------- 完成一筆 ---------- */
 function complete(status){clearInterval(S.timer);const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt,r=S.res,pre=S.pre;
  const item={id:'d'+Date.now(),ts:Date.now(),amt,level:pre&&pre.trigger?(r?r.level:'低'):'未觸發',score:r?r.score:0,up:!!(r&&r.src==='截圖'),acctClean:!!(pre&&pre.acct<60),type:r?r.type:'無明顯詐騙',status,payee:p.name,acct:p.acct,demo:true,guard:r?r.guard:'',
+  preReasons:!r&&pre&&pre.trigger?pre.tr.concat(pre.ac,pre.why):null,
   ev:r?{src:r.src,subs:[pre.txn,pre.acct,r.c],weighted:r.weighted,floor:r.floor,sum:r.ai?r.ai.summary:'',flags:r.flags.map(f=>({id:f.id||'',q:f.quote,r:f.reason,t:f.tool})),qwhy:r.qwhy,pats:r.pats.map(x=>x.n+(x.lv==='hi'?'（高危）':'（可疑）')),reasons:pre.tr.concat(pre.ac,r.up)}:null};
  EV.push(item);save();
  if(API.base&&!API.forceSim&&item.level!=='未觸發'){apiFetch('/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)}).catch(()=>{})}
  if(status==='放行'||status==='警告後放行')S.ledger.push({ts:Date.now(),amt});S.done=status;S.view='done';render()}
-function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',trace:[],sent:false,more:false});render()}
+function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',formErr:'',trace:[],sent:false,more:false});render()}
 // 記住「看完整證據與分析」的展開狀態，冷靜期結束或通知守護人重繪時不會自動收合
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='more')S.more=e.target.open},true);
 
@@ -656,15 +662,16 @@ function shots(flags){return S.imgs.map((im,i)=>{const raw=[];
 
 /* ---------- 轉帳流程畫面 ---------- */
 function vForm(){const opts=PAYEES.map(p=>'<option value="'+p.id+'"'+(p.id===S.pid?' selected':'')+'>'+esc(p.name)+'</option>').join('');
- return'<h1>轉帳</h1><p class="mute small">從 '+ME.acct+'　可用餘額 '+fmt(ME.bal)+'</p>'+
+ return'<h1>轉帳</h1><p class="mute small">從 '+ME.acct+'　可用餘額 '+fmt(availBal())+'</p>'+
  '<label class="f">示範情境（點一下自動填入）</label><div class="chips">'+SCEN.map((s,i)=>'<button class="chip" data-act="scen" data-i="'+i+'">'+s.c+'</button>').join('')+'</div>'+
  '<form id="tf"><label class="f" for="pid">收款人</label><select class="t" id="pid" required><option value="">選擇收款人</option>'+opts+'</select><div class="pinfo" id="pinfo"></div>'+
- '<label class="f" for="amt">金額（新臺幣）</label><input class="t amt" id="amt" inputmode="numeric" placeholder="0" value="'+esc(S.amt)+'" required>'+
+ '<label class="f" for="amt">金額（新臺幣）</label><input class="t amt" id="amt" inputmode="numeric" placeholder="0" value="'+esc(S.amt)+'" required><div class="pinfo" id="aerr" style="color:var(--hi)"></div>'+
  '<label class="f" for="memo">備註（選填）</label><input class="t" id="memo" maxlength="20" value="'+esc(S.memo)+'">'+
  '<div class="grow"><span>守護人：'+GUARD.rel+' '+GUARD.name+'<br><span class="small mute">高風險時自動通知</span></span><button type="button" class="chip'+(S.guard?' on':'')+'" data-act="gtog">'+(S.guard?'已開啟':'已關閉')+'</button></div>'+
  '<button class="btn" type="submit">下一步</button></form>'}
 function pinfo(){const p=PAYEES.find(x=>x.id===S.pid),el=$('#pinfo');if(!el)return;if(!p){el.textContent='';return}
  const trusted=p.n>=P.trustN&&p.days>=P.trustDays;el.textContent=(p.acct?p.acct+'　':'')+(p.n?'過去往來 '+p.n+' 次'+(trusted?'（長期往來對象）':'（未達長期往來）'):'首次轉帳')}
+function amtErr(msg){const el=$('#aerr');if(!el)return;const amt=+S.amt,bal=availBal();el.textContent=msg||(amt>bal?'轉帳金額超過可用餘額（'+fmt(bal)+'）':'')}
 function vCheck(){const p=S.pre;
  return'<h1>轉帳前安心檢查</h1><p class="mute small">'+esc(PAYEES.find(x=>x.id===S.pid).name)+'　'+fmt(+S.amt)+'</p>'+
  '<div class="panel"><b>為什麼跳出這個檢查</b><ul class="why">'+p.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>'+
@@ -726,8 +733,9 @@ function vResult(){const r=S.res,p=S.pre,a=r.ai;const tag={低:'低風險',中:'
  '<p class="small mute">總分 = max（加權分 '+r.weighted+'，樣態下限 '+r.floor+'）'+(r.score>Math.max(r.weighted,r.floor)?'，再依收款帳戶狀況上調':'')+'。對話依據：'+(r.src==='截圖'?'AI 判讀截圖':'快問快答')+'</p>';
  if(S.trace.length)m+='<h2>AI 代理人執行紀錄（'+S.trace.length+' 步）</h2><ul class="trace">'+traceHTML()+'</ul>';
  const rc=(r.realCases||[]);const cs=CASES[r.type];
- if(r.level!=='低'&&rc.length)m+='<h2>類似的 165 真實案例</h2><p class="small mute">來源：165 打詐儀錶板「各縣市每日案例」，手法摘要經改寫。</p>'+rc.map(c=>'<div class="case"><b>'+esc(c.title)+'</b>'+esc(c.desc)+'<br><span class="small mute">'+esc(c.type165)+'｜'+esc(c.date)+' '+esc(c.city)+'</span></div>').join('');
- else if(r.level!=='低'&&cs)m+='<h2>類似案例</h2><p class="small mute">示意案例，依刑事局公布的手法改寫，非真實個案。</p>'+cs.map(c=>'<div class="case"><b>'+c[0]+'</b>'+c[1]+'</div>').join('');
+ if(r.level!=='低'&&rc.length)m+='<h2>和你很像的真實案例</h2>'+rc.map(c=>'<div class="case story"><span class="meta">'+esc(c.city)+'｜'+esc(c.date_ad||c.date)+' 165 公布｜'+esc(c.type165)+'</span>'+esc(c.story||c.desc)+(c.loss?'<br><span class="loss">損失：'+esc(c.loss)+(c.loss_src==='示意'?'*':'')+'</span>':'')+'</div>').join('')+
+  '<p class="small mute">依 165 打詐儀錶板「各縣市每日案例」改寫；人名、年齡為化名，標 * 的金額為示意。</p>';
+ else if(r.level!=='低'&&cs)m+='<h2>和你很像的案例</h2>'+cs.map(c=>'<div class="case story">'+c[0]+'<br><span class="loss">損失：'+c[1]+'*</span></div>').join('')+'<p class="small mute">示意案例：依刑事局公布的手法改寫，人名、年齡為化名，金額為示意。</p>';
  h+='<details id="more" class="more"'+(S.more?' open':'')+'><summary>看完整證據與分析'+(r.flags.length?'（紅框標示 '+r.flags.length+' 處）':'')+'</summary>'+m+'</details>';
  return h}
 function resultActs(r){let h='';
@@ -796,6 +804,7 @@ function vCase(e){const d=e.ev,tk=TALK[e.type]||TALK['其他'],talk=e.talk||{ope
   d.flags.map((f,i)=>'<div class="flag"><span class="num">'+(i+1)+'</span><div><q>'+esc(f.q)+'</q>'+(f.t?'<span class="tool">工具查詢</span>':'')+'<br><span class="small">'+esc(f.r)+(f.id?' <span class="mute">['+esc(f.id)+']</span>':'')+'</span></div></div>').join('')+
   (d.qwhy||[]).map(w=>'<div class="flag"><span class="num">?</span><div class="small">快問快答：'+esc(w)+'</div></div>').join('')+
   '<p class="small mute">對話依據：'+esc(d.src)+'。原始截圖未保存，只保留 AI 萃取的證據。</p>'}
+ else if(e.demo){h+='<h2>取消前觸發紀錄</h2><p class="small mute">客戶於轉帳前安心檢查階段主動取消轉帳，尚未執行 AI 對話分析。</p>'+((e.preReasons&&e.preReasons.length)?'<ul class="why">'+e.preReasons.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')}
  else h+='<p class="small mute" style="margin-top:12px">模擬的歷史案件，沒有詳細證據。</p>';
  const hitIds=d&&d.flags&&d.flags.length?[...new Set(d.flags.map(f=>f.id).filter(Boolean))].join('、'):'';
  const fbHtml=e.status==='確認詐騙'?'<div class="fb">已標記為<b>確認詐騙</b>，已即時計入儀表板保護金額與精確度。</div>':
@@ -817,18 +826,18 @@ async function aiTalk(e){const b=$('[data-act=talk]');if(b){b.disabled=true;b.te
 
 /* ---------- 規則頁 ---------- */
 /* 隱藏的連線與 Demo 設定：不在分頁列上，只有點右上角 AI 狀態膠囊才會進入（AWS 出狀況時切換本機模擬用） */
-function vDev(){const apiDesc=API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
+function vDev(){const apiDesc=API.forceSim?'已手動切換為本機模擬 Fallback（停用後端連線）':API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
  return'<h1>連線與 Demo 設定</h1><p class="small mute">團隊 Demo 用，一般使用者看不到這頁。</p>'+
  '<h2>AI 連線</h2><div class="panel"><b>狀態：'+esc(apiDesc)+'</b><p class="small mute" style="margin:4px 0 0">AWS 或 Bedrock 出狀況時，切換為本機模擬，內建示範截圖與快問快答一樣能跑。</p>'+
  '<div class="chips" style="margin-top:10px"><button class="chip'+(API.forceSim?' on':'')+'" data-act="simtog">'+(API.forceSim?'已強制本機模擬（點此恢復連線）':'切換為本機模擬 Fallback')+'</button></div></div>'+
  '<h2>Demo 慢速模式</h2><div class="panel"><b>'+(SLOW.on?'已開啟：分析畫面至少停留 '+SLOW.ms/1000+' 秒':'已關閉：分析一完成就顯示結果')+'</b><p class="small mute" style="margin:4px 0 0">錄 Demo 影片用。本機模擬或後端回應太快時，盾牌動畫與防詐小知識會一閃而過；開啟後會補足等待時間。正式使用請關閉。網址加上 ?slow=1 或 ?slow=0 也能切換。</p>'+
  '<div class="chips" style="margin-top:10px"><button class="chip'+(SLOW.on?' on':'')+'" data-act="slowtog">'+(SLOW.on?'關閉慢速模式':'開啟慢速模式')+'</button></div></div>'}
-function vRules(){
+function vRules(){const liveUrl=API.base&&!API.forceSim&&API.info&&API.info.url_source;
  return'<h1>評分規則</h1><p class="small mute">轉帳守門員什麼時候會提醒你、怎麼分級處理。詐騙樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析。</p>'+
  '<h2>什麼時候跳出安心檢查</h2><ul class="why"><li>單筆 ≥ '+fmt(P.single)+'</li><li>24 小時累計 ≥ '+fmt(P.cum)+'</li><li>交易與收款帳戶的平均分 ≥ '+P.preTrig+'</li><li>收款帳戶分數 ≥ 60 或在警示名單</li></ul><p class="small">長期往來對象（往來 ≥ '+P.trustN+' 次且 ≥ '+P.trustDays+' 天）略過前兩項，但收款帳戶異常時照樣檢查。</p>'+
  '<h2>風險等級與處理方式</h2><ul class="why"><li><b style="color:var(--lo)">0–'+(P.mid-1)+' 低</b>：直接轉帳</li><li><b style="color:var(--mid)">'+P.mid+'–'+(P.high-1)+' 中</b>：警告＋冷靜期，可主動通知守護人</li><li><b style="color:var(--hi)">'+P.high+'–100 高</b>：暫緩交易、通知銀行與守護人、行員依案件卡回電</li></ul>'+
  '<h2>詐騙樣態規則</h2>'+PATS.map(p=>'<div class="case"><b>'+p.n+'</b>高危條件：'+p.rule+'</div>').join('')+
- '<h2>165 涉詐網址清單</h2><div class="panel"><b>目前使用：'+esc(URLDB.src)+'</b><p class="small" style="margin:4px 0 8px">共 '+URLDB.set.size+' 個網域。到政府資料開放平臺下載「165反詐騙諮詢專線_遭停止解析涉詐網站」CSV，在這裡載入即可改用真實清單。</p>'+
+ '<h2>165 涉詐網址清單</h2><div class="panel"><b>'+(liveUrl?'目前後端使用：'+esc(API.info.url_source)+'（共 '+Number(API.info.url_count||0).toLocaleString('zh-TW')+' 個網域，含示範網域）':'目前本機模擬使用：'+esc(URLDB.src)+'（共 '+URLDB.set.size.toLocaleString('zh-TW')+' 個網域）')+'</b><p class="small" style="margin:4px 0 8px">'+(liveUrl?'後端已載入 165 官方涉詐網域清單，即時比對截圖網址。下方「載入 CSV」僅供切換至離線本機模擬模式時覆寫清單使用。':'到政府資料開放平臺下載「165反詐騙諮詢專線_遭停止解析涉詐網站」CSV，在這裡載入即可於離線模擬模式改用真實清單。')+'</p>'+
  '<label class="up" style="margin-top:0">載入 CSV<input type="file" id="csv" accept=".csv,text/csv"></label>'+(URLDB.src.indexOf('內建')<0?'<button class="link" data-act="urlreset">改回內建示範清單</button>':'')+'</div>'}
 async function loadCSV(f){try{const t=await f.text();const re=/(?:[a-z0-9-]+\.)+[a-z]{2,}/gi,set=new Set();t.split(/\r?\n/).slice(1).forEach(l=>{(l.match(re)||[]).forEach(m=>{const h=hostOf(m);if(h.indexOf('.')>0&&!/\.(csv|html?|php|aspx?)$/.test(h))set.add(h)})});
  if(!set.size){alertMsg('CSV 中找不到網域，請確認檔案。');return}URLDB.src=f.name;URLDB.set=set;try{localStorage.setItem('atg-url',JSON.stringify({src:f.name,list:[...set]}))}catch(e){}render()}catch(e){alertMsg('讀取 CSV 失敗。')}}
@@ -860,7 +869,7 @@ function heroify(m){
 }
 function render(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));const m=$('#main');
  m.innerHTML=S.tab==='bank'?vBank():S.tab==='rules'?vRules():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
- heroify(m);m.scrollTop=0;if(S.tab==='pay'&&S.view==='form')pinfo();if(S.tab==='pay'&&S.view==='analyzing')startTips()}
+ heroify(m);m.scrollTop=0;if(S.tab==='pay'&&S.view==='form'){pinfo();amtErr(S.formErr)}if(S.tab==='pay'&&S.view==='analyzing')startTips()}
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
@@ -888,12 +897,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='simtog'){API.forceSim=!API.forceSim;try{localStorage.setItem('atg-force-sim',API.forceSim?'1':'0')}catch(err){}updateAITag();render()}
  else if(a==='urlreset'){URLDB.src='內建示範清單（虛構網域）';URLDB.set=new Set(DEMO_URLS);try{localStorage.removeItem('atg-url')}catch(e){}render()}
  else if(a==='clear'){EV=EV.filter(x=>!x.demo);S.caseId='';save();render()}});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='amt'){t.value=t.value.replace(/[^\d]/g,'');S.amt=t.value}else if(t.id==='memo')S.memo=t.value});
-document.addEventListener('change',async e=>{const t=e.target;if(t.id==='pid'){S.pid=t.value;pinfo()}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='amt'){t.value=t.value.replace(/[^\d]/g,'');S.amt=t.value;S.formErr='';amtErr()}else if(t.id==='memo')S.memo=t.value});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='pid'){S.pid=t.value;S.formErr='';pinfo();amtErr()}
  else if(t.id==='csv'&&t.files[0])loadCSV(t.files[0]);
  else if(t.id==='file'){for(const f of [...t.files].slice(0,3-S.imgs.length)){try{const blob=await shrink(f);S.imgs.push({blob,url:URL.createObjectURL(blob),demo:'',w:blob._w||0,h:blob._h||0})}catch(err){S.err='有一張圖片讀取失敗，請換一張。'}}render()}});
-document.addEventListener('submit',e=>{if(e.target.id!=='tf')return;e.preventDefault();const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt;if(!p||!amt)return;
- S.pre=precheck(p,amt);if(!S.pre.trigger){S.res=null;complete('放行')}else{S.view='check';render()}});
+document.addEventListener('submit',e=>{if(e.target.id!=='tf')return;e.preventDefault();const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt,bal=availBal();
+ if(!p){S.formErr='請選擇收款人';amtErr(S.formErr);return}
+ if(!Number.isFinite(amt)||amt<=0){S.formErr='請輸入大於 0 的有效轉帳金額';amtErr(S.formErr);return}
+ if(amt>bal){S.formErr='轉帳金額超過可用餘額（'+fmt(bal)+'）';amtErr(S.formErr);return}
+ if(!Number.isSafeInteger(amt)){S.formErr='轉帳金額超出有效範圍';amtErr(S.formErr);return}
+ S.formErr='';S.pre=precheck(p,amt);if(!S.pre.trigger){S.res=null;complete('放行')}else{S.view='check';render()}});
 
 const cl=()=>{$('#clock').textContent=hm(Date.now())};cl();setInterval(cl,30000);
 $('#guide').innerHTML=SCEN.map((s,i)=>'<li><button data-act="guide" data-i="'+i+'">'+s.t+'</button></li>').join('');

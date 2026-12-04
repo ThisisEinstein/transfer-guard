@@ -168,6 +168,24 @@ class CaseLibraryTests(unittest.TestCase):
         self.assertEqual(len(res), 2)
         self.assertTrue(all(r["same_pattern"] for r in res))
         self.assertTrue(res[0]["date"] and res[0]["city"])
+        self.assertTrue(res[0]["story"] and res[0]["loss"])
+
+    def test_case_fields_not_shifted(self):
+        """防止欄位錯位：日期必須是民國格式、縣市以縣／市結尾、樣態必須是規則裡的樣態。"""
+        import re
+        pats = {p["name"] for p in R["patterns"]}
+        for c in load_cases():
+            self.assertRegex(c["date"], r"^1\d\d-\d\d-\d\d$", c["id"])
+            self.assertTrue(c["city"].endswith(("縣", "市")), c["id"])
+            self.assertIn(c["pattern"], pats, c["id"])
+            self.assertIn(c["loss_src"], {"165", "示意"}, c["id"])
+            self.assertIn("化名", c["victim"], c["id"])
+            self.assertTrue(c["story"].startswith(c["city"]), c["id"])
+
+    def test_find_similar_each_pattern_returns_same_pattern(self):
+        for pat in ["假投資", "假檢警", "假網拍", "解除分期", "假求職", "假貸款", "色情應召", "假交友"]:
+            res = find_similar(pat, [])
+            self.assertTrue(res and all(r["same_pattern"] for r in res), pat)
 
 
 class Dataset165Tests(unittest.TestCase):
@@ -190,3 +208,17 @@ class Dataset165Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DatasetMix40Tests(unittest.TestCase):
+    def test_mix40_integrity(self):
+        root = Path(__file__).resolve().parent.parent
+        data = json.loads((root / "eval" / "dataset_mix40.json").read_text(encoding="utf-8"))
+        ids = {s["id"] for s in R["signals"]}
+        cases = data["cases"]
+        self.assertEqual(len(cases), 40)
+        self.assertEqual(sum(c["is_fraud"] for c in cases), 22)
+        self.assertEqual(len({c["id"] for c in cases}), 40)
+        for c in cases:
+            self.assertTrue(set(c["mock_hits"]) <= ids, c["id"])
+            self.assertTrue((root / "eval" / "screenshots_mix40" / f"{c['id']}.png").is_file(), c["id"])

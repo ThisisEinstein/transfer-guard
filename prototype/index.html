@@ -163,8 +163,8 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 .info h1{font-size:40px;line-height:1.05;margin-bottom:10px}
 .info ol{padding-left:22px}
-.info li{margin:8px 0}
-.info li button{background:none;border:0;padding:0;text-align:left;color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:3px;cursor:pointer;font-size:16px}
+.info li{margin:10px 0;font-size:16px;line-height:1.55}
+.info li button{display:inline;vertical-align:top;background:none;border:0;padding:0;text-align:left;color:var(--ink);text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:3px;cursor:pointer;font:inherit}
 .note{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;font-size:14px;color:var(--mute)}
 
 /* ===== 網銀風覆寫：亮紅 / 深紅 / 灰 / 白 ===== */
@@ -496,8 +496,14 @@ function finalize(o){const p=S.pre;const legitCut=12*((o.ai&&o.ai.legit_signals)
  S.res={score:f,weighted,floor:o.ev.floor,level,c,src:o.src,ai:o.ai,flags:o.flags||[],qwhy:o.qwhy||[],pats:o.ev.pats,up,type:level==='低'?'無明顯詐騙':o.ev.type,guard:'',realCases:Array.isArray(o.realCases)?o.realCases:[]};
  if(level==='高'&&S.guard)S.res.guard='自動';
  if(o.guard)S.res.guard=o.guard;
- S.sent=!!S.res.guard;S.cool=P.cool;S.view='result';render();if(level==='中')tick()}
-function tick(){clearInterval(S.timer);S.timer=setInterval(()=>{S.cool--;const el=$('#cool');if(S.cool<=0){clearInterval(S.timer);render();return}if(el)el.textContent=S.cool},1000)}
+ S.sent=!!S.res.guard;clearInterval(S.timer);S.timer=0;S.cool=P.cool;S.view='result';render();if(level==='中')tick()}
+function tick(){clearInterval(S.timer);const end=Date.now()+S.cool*1000;
+ S.timer=setInterval(()=>{if(S.view!=='result'){clearInterval(S.timer);S.timer=0;return}
+  const rem=Math.max(0,Math.ceil((end-Date.now())/1000));
+  if(rem===S.cool)return;
+  S.cool=rem;const el=$('#cool');
+  if(S.cool<=0){clearInterval(S.timer);S.timer=0;render();return}
+  if(el)el.textContent=S.cool},200)}
 
 /* ---------- AI 與後端 API ---------- */
 let samp=null;
@@ -571,7 +577,7 @@ function paintTrace(){const el=$('#trace');if(!el)return;
  while(el.children.length>S.trace.length)el.lastElementChild.remove()}
 function traceHTML(){return S.trace.map(s=>traceItem(s)).join('')}
 
-async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now();S.view='analyzing';S.err='';S.trace=[];render();
+async function analyze(){clearInterval(S.timer);S.timer=0;const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now();S.view='analyzing';S.err='';S.trace=[];render();
  if(API.base&&!API.forceSim){
   try{
    const sent24=S.ledger.filter(x=>Date.now()-x.ts<864e5).reduce((a,x)=>a+x.amt,0);
@@ -618,7 +624,7 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now()
  const flags=hits.map(x=>({quote:x.quote,reason:SG[x.id].t,id:x.id,tool:!!x.tool,img:x.img,box:x.box}));locate(flags);
  await step('計算風險分數',async()=>'對話內容 '+ev.c+' 分；樣態下限 '+ev.floor);
  await wait(300);finalize({ev,src:'截圖',ai:a,flags})}
-async function quizRun(){SLOW.t0=Date.now();S.view='analyzing';S.trace=[];render();
+async function quizRun(){clearInterval(S.timer);S.timer=0;SLOW.t0=Date.now();S.view='analyzing';S.trace=[];render();
  if(API.base&&!API.forceSim){
   try{
    const sent24=S.ledger.filter(x=>Date.now()-x.ts<864e5).reduce((a,x)=>a+x.amt,0);
@@ -739,7 +745,7 @@ function showTip(){const el=$('#tip');if(!el)return;const t=TIPS[tipI%TIPS.lengt
  el.innerHTML='<b>'+esc(t[0])+'</b><span>'+esc(t[1])+'</span>';el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
  const n=$('#tipn');if(n)n.textContent=(tipI%TIPS.length+1)+' / '+TIPS.length;tipI++}
 function startTips(){clearInterval(tipT);tipI=Math.floor(Math.random()*TIPS.length);showTip();
- tipT=setInterval(()=>{if(S.view!=='analyzing'){clearInterval(tipT);return}showTip()},2500)}
+ tipT=setInterval(()=>{if(S.view!=='analyzing'){clearInterval(tipT);return}showTip()},5000)}
 function vResult(){const r=S.res,p=S.pre,a=r.ai;const tag={低:'低風險',中:'中風險',高:'高風險'}[r.level];
  const head={低:'未偵測到明顯詐騙跡象',中:'偵測到異常跡象，建議確認後再行轉帳',高:'偵測到高風險跡象，本筆交易已暫緩'}[r.level];
  // 第一屏只放：結論、最關鍵的 3 個理由、守護人與處置按鈕；其餘證據收進「檢視完整證據與分析」

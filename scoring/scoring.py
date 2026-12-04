@@ -65,19 +65,19 @@ def precheck(rules: dict, payee: Payee, amount: int, avg_amount: int,
     cum = sent_24h + amount
 
     if payee.past_transfers == 0:
-        txn += 25; tr.append("第一次轉帳給這個收款人")
+        txn += 25; tr.append("首次轉帳予此收款人")
     ratio = amount / avg_amount if avg_amount else 0
     if ratio >= 10:
-        txn += 30; tr.append(f"金額是平常單筆的 {ratio:.0f} 倍")
+        txn += 30; tr.append(f"金額約為平常單筆轉帳的 {ratio:.0f} 倍")
     elif ratio >= 5:
-        txn += 20; tr.append(f"金額是平常單筆的 {ratio:.0f} 倍")
+        txn += 20; tr.append(f"金額約為平常單筆轉帳的 {ratio:.0f} 倍")
     if cum >= p["trigger"]["cumulative_24h"]:
         txn += 15; tr.append(f"24 小時內累計轉出 NT${cum:,}")
     if hour < 6:
         txn += 10; tr.append("深夜時段交易")
     single, cum_t = p["trigger"]["single_amount"], p["trigger"]["cumulative_24h"]
     if single * 0.9 <= amount < single or cum_t * 0.9 <= amount < cum_t:
-        txn += 15; tr.append("金額貼近檢查門檻，疑似拆單規避")
+        txn += 15; tr.append("金額接近檢查門檻，有拆單規避之疑慮")
 
     if payee.account_age_days < 30:
         acct += 30; ac.append(f"收款帳戶開戶僅 {payee.account_age_days} 天")
@@ -94,7 +94,7 @@ def precheck(rules: dict, payee: Payee, amount: int, avg_amount: int,
     hard = payee.on_watchlist or acct >= p["trigger"]["hard_account_score"]
     if trusted:
         if hard:
-            why.append("長期往來對象，但收款帳戶出現異常")
+            why.append("長期往來對象，惟收款帳戶出現異常")
     else:
         if amount >= single:
             why.append(f"單筆金額達 NT${single:,}")
@@ -167,12 +167,12 @@ def final_score(rules: dict, pre: Precheck, ev: SignalEval, legit_count: int = 0
     score = max(weighted, ev.floor)
     up = []
     if ev.floor > weighted:
-        up.append(f"命中詐騙樣態，總分由 {weighted} 提高到樣態下限 {ev.floor}")
+        up.append(f"符合詐騙樣態，總分由 {weighted} 調升至樣態下限 {ev.floor}")
     ext = p["extreme_account_floor"]
     if pre.watch and score < p["watchlist_floor"]:
-        score = p["watchlist_floor"]; up.append("收款帳戶在疑似涉詐名單中，直接列為高風險")
+        score = p["watchlist_floor"]; up.append("收款帳戶列於疑似涉詐名單，依規則列為高風險")
     elif pre.acct >= ext["account_score_at_least"] and score < ext["floor"]:
-        score = ext["floor"]; up.append("收款帳戶異常程度極高，至少列為中風險")
+        score = ext["floor"]; up.append("收款帳戶異常程度偏高，依規則至少列為中風險")
     lv = p["levels"]
     level = "高" if score >= lv["high"] else "中" if score >= lv["mid"] else "低"
     return Final(score, level, weighted, ev.floor, content, up,
@@ -195,7 +195,7 @@ def build_screenshot_prompt(rules: dict, payee_name: str, payee_account: str,
         '{"readable":true或false,"hits":[{"id":"特徵代號","quote":"截圖中的原文，逐字照抄，20字內","img":第幾張,'
         '"bbox":[x1,y1,x2,y2]（0到1比例：左緣x1、上緣y1、右緣x2、下緣y2，須x2>x1且y2>y1；請緊密框住該句所在的單一對話氣泡文字，嚴禁跨越多個氣泡，勿只框發訊者名稱）}],'
         '"legit_signals":["明確降低疑慮的跡象"],"urls":["截圖中的網址"],"accounts":["截圖中的銀行帳號"],'
-        '"amount_match":"截圖中的金額或帳號是否與這筆交易一致，一句話","summary":"給使用者看的白話說明，60字內"}\n'
+        '"amount_match":"截圖中的金額或帳號是否與這筆交易一致，一句話","summary":"給使用者看的說明，60字內；語氣正式客觀，使用「疑似」「與…手法相符」等措辭，不得斷言已確認為詐騙，並建議可撥打 165 反詐騙專線查證"}\n'
         "寧可多標不要漏標。字串值內禁止使用半形雙引號 \"（改用全形「」），確保為嚴格合法 JSON。全部用繁體中文。"
     )
 

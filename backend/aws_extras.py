@@ -85,7 +85,7 @@ def notify_guardian_sns(case_summary: dict[str, Any], region_name: str | None = 
         f"收款人：{case_summary.get('payee', '')}\n"
         f"金額：NT${int(case_summary.get('amount', 0)):,}\n"
         f"判定結果：{case_summary.get('level', '')}風險（{case_summary.get('score', 0)} 分｜{case_summary.get('scam_type', '')}）\n"
-        f"摘要：{case_summary.get('summary', '交易已暫緩，建議立即致電家人確認。')}"
+        f"摘要：{case_summary.get('summary', '交易已暫緩，建議儘速致電家人確認。')}"
     )
     try:
         sns = boto3.client("sns", region_name=region)

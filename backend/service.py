@@ -35,7 +35,7 @@ _TOOL_SPEC = build_tool_spec(_RULES)
 _QUIZ_REASONS = {
     "secret": "對方要求保密",
     "auth": "對方自稱公務機關或客服",
-    "profit": "保證獲利或要求先付費",
+    "profit": "對方保證獲利或要求先行付款",
 }
 
 
@@ -154,7 +154,7 @@ def _normalize_xyxy_to_xywh(bbox: Any, dims: tuple[int, int] | None) -> list[flo
 
 def _match_payee_account(payee_account: str, extracted_accounts: list[str]) -> str:
     if not extracted_accounts:
-        return "截圖中沒有帳號"
+        return "截圖中未發現帳號"
     digits_match = re.search(r"(\d{3,4})$", payee_account or "")
     if not digits_match:
         return f"截圖中偵測到 {len(extracted_accounts)} 組帳號，本次收款帳號未提供末碼可供比對"
@@ -240,7 +240,7 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
             "readable": False,
             "error_code": "unreadable",
             "mode": client.mode,
-            "message": "AI 讀不出截圖中的對話內容，請換一張清楚的截圖，或改答快問快答。",
+            "message": "系統無法辨識截圖中的對話內容，請改上傳較清晰之截圖，或改以「快問快答」進行評估。",
         }
 
     raw_hits = [h for h in (ai.get("hits") or []) if h.get("id") in _SIGNALS_BY_ID]
@@ -265,23 +265,23 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
             )
         )
 
-    # 查詢 165 涉詐網址清單
+    # 比對 165 涉詐網址清單
     urls = [u for u in (ai.get("urls") or []) if u]
     matched_urls = checker.check_urls(urls)
     hits_with_tools = list(raw_hits)
     for u in matched_urls:
         hits_with_tools.append({"id": "U1", "quote": u, "tool": True, "img": 0})
     if not urls:
-        url_note = "截圖中沒有網址"
+        url_note = "截圖中未發現網址"
     elif matched_urls:
-        url_note = f"查了 {len(urls)} 個網址，命中 {len(matched_urls)} 個：{'、'.join(matched_urls)}"
+        url_note = f"已比對 {len(urls)} 個網址，符合清單 {len(matched_urls)} 個：{'、'.join(matched_urls)}"
     else:
-        url_note = f"查了 {len(urls)} 個網址，命中 0 個"
-    trace.append(_trace_step("查詢 165 涉詐網址清單", url_note))
+        url_note = f"已比對 {len(urls)} 個網址，符合清單 0 個"
+    trace.append(_trace_step("比對 165 涉詐網址清單", url_note))
 
     # 比對收款帳戶
     acct_note = _match_payee_account(payee.account, ai.get("accounts") or [])
-    trace.append(_trace_step("比對收款帳戶", f"{acct_note}；帳戶風險 {pre.acct} 分"))
+    trace.append(_trace_step("比對收款帳戶", f"{acct_note}；收款帳戶風險 {pre.acct} 分"))
 
     # 解析上傳圖片尺寸（供座標正規化與選用 Textract 使用，不保存圖片）
     raw_bytes_list: list[bytes] = []
@@ -315,9 +315,9 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
     # 比對樣態規則與計算分數
     ev = evaluate_signals(_RULES, [h["id"] for h in hits_with_tools])
     pat_note = (
-        "命中：" + "、".join(f"{p['name']}（{'高危' if p['level'] == 'high' else '可疑'}）" for p in ev.patterns)
+        "符合：" + "、".join(f"{p['name']}（{'高危' if p['level'] == 'high' else '可疑'}）" for p in ev.patterns)
         if ev.patterns
-        else "沒有命中任何樣態"
+        else "未符合任何詐騙樣態"
     )
     trace.append(_trace_step("比對詐騙樣態規則", pat_note))
 
@@ -326,7 +326,7 @@ def handle_analyze(payload: dict[str, Any]) -> dict[str, Any]:
     if real_cases:
         case_note = f"從 165 真實案例庫找到 {len(real_cases)} 則相近案例：" + "、".join(c["id"] for c in real_cases)
     else:
-        case_note = f"找到 {len(cases)} 則「{ev.scam_type}」示意案例" if cases else "沒有對應的案例類型"
+        case_note = f"檢得 {len(cases)} 則「{ev.scam_type}」示意案例" if cases else "無對應之案例類型"
     trace.append(_trace_step("檢索類似案例", case_note))
 
     final = final_score(_RULES, pre, ev, legit_count=len(legit_signals))
@@ -418,9 +418,9 @@ def handle_analyze_quiz(payload: dict[str, Any]) -> dict[str, Any]:
         _trace_step("彙整快問快答", f"對話內容 {ev.content} 分"),
         _trace_step(
             "比對詐騙樣態規則",
-            "命中：" + "、".join(p["name"] for p in ev.patterns) if ev.patterns else "沒有命中任何樣態",
+            "符合：" + "、".join(p["name"] for p in ev.patterns) if ev.patterns else "未符合任何詐騙樣態",
         ),
-        _trace_step("計算風險分數", f"總分 {final.score} 分（{final.level}風險）"),
+        _trace_step("計算風險分數", f"風險分數 {final.score} 分（{final.level}風險）"),
     ]
     pre_dict = asdict(pre)
     pre_dict["trigger"] = pre.trigger

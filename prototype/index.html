@@ -31,7 +31,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .aitag{margin-left:auto;font-size:13px;padding:3px 9px;border-radius:99px;background:var(--sub);color:var(--mute);white-space:nowrap}
 .aitag.on{color:var(--lo)}
 main{flex:1;overflow-y:auto;padding:16px 18px 24px}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+.tabs{display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
 .tabs button{background:none;border:0;min-height:56px;font-size:14px;color:var(--mute);cursor:pointer}
 .tabs button.on{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
 h1{font-size:24px;line-height:1.15;margin:0 0 4px;letter-spacing:-.02em}
@@ -266,7 +266,6 @@ ul.why li::before{content:"•";margin-right:6px;color:var(--red)}
     <nav class="tabs">
       <button data-act="tab" data-v="pay">轉帳</button>
       <button data-act="tab" data-v="bank">銀行端</button>
-      <button data-act="tab" data-v="rules">評分規則</button>
     </nav>
   </div>
   <section class="info">
@@ -410,7 +409,6 @@ const SHOTS={
 /* ---------- 165 涉詐網址清單（工具） ---------- */
 const DEMO_URLS=['vipstock-tw.example','tw-court-safe.example','secure-cashflow.example','gov-refund-tw.example'];
 const URLDB={src:'內建示範清單（虛構網域）',set:new Set(DEMO_URLS)};
-try{const s=JSON.parse(localStorage.getItem('atg-url')||'null');if(s&&s.list&&s.list.length){URLDB.src=s.src;URLDB.set=new Set(s.list)}}catch(e){}
 const hostOf=u=>String(u).trim().toLowerCase().replace(/^[a-z]+:\/\//,'').replace(/^www\./,'').split(/[\/?#:\s]/)[0];
 function urlHit(u){const h=hostOf(u);if(!h)return false;const ps=h.split('.');for(let i=0;i<ps.length-1;i++)if(URLDB.set.has(ps.slice(i).join('.')))return true;return false}
 
@@ -824,7 +822,7 @@ async function aiTalk(e){const b=$('[data-act=talk]');if(b){b.disabled=true;b.te
   const t=r.text||'',j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));if(j.open&&Array.isArray(j.qs)){e.talk={open:String(j.open),qs:j.qs.slice(0,4).map(String),close:String(j.close||'')};save()}}
  catch(err){if(b){b.textContent='產生失敗，請再試一次';b.disabled=false}return}render()}
 
-/* ---------- 規則頁 ---------- */
+/* ---------- 隱藏設定頁 ---------- */
 /* 隱藏的連線與 Demo 設定：不在分頁列上，只有點右上角 AI 狀態膠囊才會進入（AWS 出狀況時切換本機模擬用） */
 function vDev(){const apiDesc=API.forceSim?'已手動切換為本機模擬 Fallback（停用後端連線）':API.base?(API.mode==='bedrock'?'已連線 AWS Bedrock（'+(API.info&&API.info.model_id||'未知模型')+'）':'已連線後端伺服器（模擬模式）'):'未連線後端（目前使用瀏覽器本機模式）';
  return'<h1>連線與 Demo 設定</h1><p class="small mute">團隊 Demo 用，一般使用者看不到這頁。</p>'+
@@ -832,16 +830,6 @@ function vDev(){const apiDesc=API.forceSim?'已手動切換為本機模擬 Fallb
  '<div class="chips" style="margin-top:10px"><button class="chip'+(API.forceSim?' on':'')+'" data-act="simtog">'+(API.forceSim?'已強制本機模擬（點此恢復連線）':'切換為本機模擬 Fallback')+'</button></div></div>'+
  '<h2>Demo 慢速模式</h2><div class="panel"><b>'+(SLOW.on?'已開啟：分析畫面至少停留 '+SLOW.ms/1000+' 秒':'已關閉：分析一完成就顯示結果')+'</b><p class="small mute" style="margin:4px 0 0">錄 Demo 影片用。本機模擬或後端回應太快時，盾牌動畫與防詐小知識會一閃而過；開啟後會補足等待時間。正式使用請關閉。網址加上 ?slow=1 或 ?slow=0 也能切換。</p>'+
  '<div class="chips" style="margin-top:10px"><button class="chip'+(SLOW.on?' on':'')+'" data-act="slowtog">'+(SLOW.on?'關閉慢速模式':'開啟慢速模式')+'</button></div></div>'}
-function vRules(){const liveUrl=API.base&&!API.forceSim&&API.info&&API.info.url_source;
- return'<h1>評分規則</h1><p class="small mute">轉帳守門員什麼時候會提醒你、怎麼分級處理。詐騙樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析。</p>'+
- '<h2>什麼時候跳出安心檢查</h2><ul class="why"><li>單筆 ≥ '+fmt(P.single)+'</li><li>24 小時累計 ≥ '+fmt(P.cum)+'</li><li>交易與收款帳戶的平均分 ≥ '+P.preTrig+'</li><li>收款帳戶分數 ≥ 60 或在警示名單</li></ul><p class="small">長期往來對象（往來 ≥ '+P.trustN+' 次且 ≥ '+P.trustDays+' 天）略過前兩項，但收款帳戶異常時照樣檢查。</p>'+
- '<h2>風險等級與處理方式</h2><ul class="why"><li><b style="color:var(--lo)">0–'+(P.mid-1)+' 低</b>：直接轉帳</li><li><b style="color:var(--mid)">'+P.mid+'–'+(P.high-1)+' 中</b>：警告＋冷靜期，可主動通知守護人</li><li><b style="color:var(--hi)">'+P.high+'–100 高</b>：暫緩交易、通知銀行與守護人、行員依案件卡回電</li></ul>'+
- '<h2>詐騙樣態規則</h2>'+PATS.map(p=>'<div class="case"><b>'+p.n+'</b>高危條件：'+p.rule+'</div>').join('')+
- '<h2>165 涉詐網址清單</h2><div class="panel"><b>'+(liveUrl?'目前後端使用：'+esc(API.info.url_source)+'（共 '+Number(API.info.url_count||0).toLocaleString('zh-TW')+' 個網域，含示範網域）':'目前本機模擬使用：'+esc(URLDB.src)+'（共 '+URLDB.set.size.toLocaleString('zh-TW')+' 個網域）')+'</b><p class="small" style="margin:4px 0 8px">'+(liveUrl?'後端已載入 165 官方涉詐網域清單，即時比對截圖網址。下方「載入 CSV」僅供切換至離線本機模擬模式時覆寫清單使用。':'到政府資料開放平臺下載「165反詐騙諮詢專線_遭停止解析涉詐網站」CSV，在這裡載入即可於離線模擬模式改用真實清單。')+'</p>'+
- '<label class="up" style="margin-top:0">載入 CSV<input type="file" id="csv" accept=".csv,text/csv"></label>'+(URLDB.src.indexOf('內建')<0?'<button class="link" data-act="urlreset">改回內建示範清單</button>':'')+'</div>'}
-async function loadCSV(f){try{const t=await f.text();const re=/(?:[a-z0-9-]+\.)+[a-z]{2,}/gi,set=new Set();t.split(/\r?\n/).slice(1).forEach(l=>{(l.match(re)||[]).forEach(m=>{const h=hostOf(m);if(h.indexOf('.')>0&&!/\.(csv|html?|php|aspx?)$/.test(h))set.add(h)})});
- if(!set.size){alertMsg('CSV 中找不到網域，請確認檔案。');return}URLDB.src=f.name;URLDB.set=set;try{localStorage.setItem('atg-url',JSON.stringify({src:f.name,list:[...set]}))}catch(e){}render()}catch(e){alertMsg('讀取 CSV 失敗。')}}
-function alertMsg(m){const p=document.createElement('p');p.className='small';p.style.color='var(--hi)';p.textContent=m;$('#main').prepend(p)}
 
 const IC={
 form:'<rect x="5" y="12" width="30" height="22" rx="2"/><path d="M5 20h30M10 28h9"/><path d="M28 40h14m-4-4 4 4-4 4"/>',
@@ -851,14 +839,13 @@ analyzing:'<circle cx="21" cy="21" r="12"/><path d="M30 30l11 11M15 21h12M21 15v
 result:'<path d="M24 5l15 5v12c0 10-7 17-15 21C16 39 9 32 9 22V10z"/><path d="M16 24l6 6 11-12"/>',
 done:'<circle cx="24" cy="24" r="18"/><path d="M15 25l7 7 12-14"/>',
 bank:'<path d="M6 41h36"/><rect x="11" y="25" width="6" height="16"/><rect x="21" y="13" width="6" height="28"/><rect x="31" y="20" width="6" height="21"/>',
-rules:'<path d="M12 5h18l8 8v30H12z"/><path d="M30 5v8h8M17 22h16M17 29h16M17 36h10"/>',
 warn:'<path d="M24 6l19 34H5z"/><path d="M24 19v10M24 34v2"/>'};
 const icon=(k,c,w)=>'<svg class="ico" width="'+(w||48)+'" height="'+(w||48)+'" viewBox="0 0 48 48" fill="none" stroke="'+(c||'#BE5A5E')+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[k]+'</svg>';
 function heroify(m){
  m.querySelectorAll('.banner').forEach(b=>{const lv=b.className.match(/lv-(.)/)[1];const inner=b.innerHTML;b.innerHTML='<div class="bi">'+icon(lv==='低'?'result':lv==='中'?'warn':'check','#fff',40)+'</div><div>'+inner+'</div>'});
  const h=m.querySelector('h1');if(!h)return;
- const k=S.tab==='bank'?'bank':S.tab==='rules'?'rules':S.view;
- const tn={pay:'轉帳',bank:'銀行端',rules:'評分規則',dev:'設定'}[S.tab];
+ const k=S.tab==='bank'?'bank':S.view;
+ const tn={pay:'轉帳',bank:'銀行端',dev:'設定'}[S.tab];
  let last=h.textContent;if(last.length>12)last=S.tab==='bank'?'儀表板':last.slice(0,10);
  const cr=['首頁',tn];if(last!==tn)cr.push(last);
  const d=document.createElement('div');d.className='hero';
@@ -868,7 +855,7 @@ function heroify(m){
  m.querySelectorAll('h2').forEach(x=>{if(!x.id)x.insertAdjacentHTML('afterbegin','')});
 }
 function render(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));const m=$('#main');
- m.innerHTML=S.tab==='bank'?vBank():S.tab==='rules'?vRules():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
+ m.innerHTML=S.tab==='bank'?vBank():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
  heroify(m);m.scrollTop=0;if(S.tab==='pay'&&S.view==='form'){pinfo();amtErr(S.formErr)}if(S.tab==='pay'&&S.view==='analyzing')startTips()}
 
 /* ---------- 事件 ---------- */
@@ -895,11 +882,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='apiscroll'){S.tab='dev';render()}
  else if(a==='slowtog'){SLOW.on=!SLOW.on;try{localStorage.setItem('atg-slow',SLOW.on?'1':'0')}catch(err){}render()}
  else if(a==='simtog'){API.forceSim=!API.forceSim;try{localStorage.setItem('atg-force-sim',API.forceSim?'1':'0')}catch(err){}updateAITag();render()}
- else if(a==='urlreset'){URLDB.src='內建示範清單（虛構網域）';URLDB.set=new Set(DEMO_URLS);try{localStorage.removeItem('atg-url')}catch(e){}render()}
  else if(a==='clear'){EV=EV.filter(x=>!x.demo);S.caseId='';save();render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='amt'){t.value=t.value.replace(/[^\d]/g,'');S.amt=t.value;S.formErr='';amtErr()}else if(t.id==='memo')S.memo=t.value});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='pid'){S.pid=t.value;S.formErr='';pinfo();amtErr()}
- else if(t.id==='csv'&&t.files[0])loadCSV(t.files[0]);
  else if(t.id==='file'){for(const f of [...t.files].slice(0,3-S.imgs.length)){try{const blob=await shrink(f);S.imgs.push({blob,url:URL.createObjectURL(blob),demo:'',w:blob._w||0,h:blob._h||0})}catch(err){S.err='有一張圖片讀取失敗，請換一張。'}}render()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='tf')return;e.preventDefault();const p=PAYEES.find(x=>x.id===S.pid),amt=+S.amt,bal=availBal();
  if(!p){S.formErr='請選擇收款人';amtErr(S.formErr);return}

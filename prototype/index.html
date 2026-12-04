@@ -251,6 +251,40 @@ ul.why li::before{content:"•";margin-right:6px;color:var(--red)}
 .info h2{border-left:4px solid var(--red);padding-left:8px}
 /* 合併調整：保護金額卡片佔滿整列，避免 30 天的千萬級金額超出卡片 */
 .kpi.hl{grid-column:1/-1}
+
+/* ===== Motion Design System（只管「怎麼動」，不改外觀） =====
+   Tokens：時間與曲線；動畫只用 transform / opacity；不使用 transition:all */
+:root{--ease-enter:cubic-bezier(.16,1,.3,1);--ease-exit:cubic-bezier(.7,0,.84,0);--ease-state:cubic-bezier(.22,1,.36,1);
+ --dur-micro:180ms;--dur-ui:240ms;--dur-component:380ms;--dur-section:480ms;--dur-exit:160ms;--stagger:45ms}
+.phone{position:relative}
+/* 狀態切換：只列出會變的屬性 */
+.btn,.chip,.seg button,.seg2 button,.acts button,.up,.tabs button,.link,.aitag{transition:background-color var(--dur-ui) var(--ease-state),border-color var(--dur-ui) var(--ease-state),color var(--dur-ui) var(--ease-state),box-shadow var(--dur-ui) var(--ease-state),opacity var(--dur-micro) var(--ease-state)}
+input.t,select.t{transition:border-color var(--dur-ui) var(--ease-state),box-shadow var(--dur-ui) var(--ease-state)}
+.trace .ic{transition:background-color var(--dur-component) var(--ease-state),border-color var(--dur-component) var(--ease-state)}
+/* 頁面轉場：舊頁淡出（疊層）、新頁依資訊順序淡入＋輕微上移 */
+@keyframes m-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes m-rise-sm{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes m-fade{from{opacity:0}to{opacity:1}}
+@keyframes m-out{to{opacity:0}}
+@keyframes needle-sweep{from{transform:rotate(var(--sweep,0deg))}to{transform:none}}
+@keyframes bar-grow{from{transform:scaleX(0)}}
+@keyframes col-grow{from{transform:scaleY(0)}}
+main.is-entering>*{animation:m-rise var(--dur-section) var(--ease-enter) both;animation-delay:calc(var(--i,0)*var(--stagger))}
+main.is-entering>.hero{animation-name:m-fade}
+main.is-entering>.shield{animation:sp 2s ease-in-out infinite}
+main.ghost{position:absolute;z-index:2;pointer-events:none;animation:m-out var(--dur-exit) var(--ease-exit) forwards}
+.m-in,.trace li.is-new{animation:m-rise-sm var(--dur-component) var(--ease-enter) both}
+/* AI 分析結果：指針、數據條隨資料呈現 */
+main.is-entering .gauge .needle{transform-origin:130px 126px;animation:needle-sweep var(--dur-section) var(--ease-enter) calc(var(--stagger)*3) both}
+main.is-entering .bars .track i,main.is-entering .hb .track i{transform-origin:left center;animation:bar-grow var(--dur-component) var(--ease-enter) calc(var(--stagger)*4) both}
+main.is-entering .cols>div{transform-origin:center bottom;animation:col-grow var(--dur-component) var(--ease-enter) calc(var(--stagger)*3) both}
+@media(prefers-reduced-motion:reduce){
+ main.is-entering>*,.m-in,.trace li.is-new{animation:m-fade 120ms var(--ease-state) both;animation-delay:0s}
+ main.is-entering>.shield{animation:none}
+ main.ghost{display:none}
+ main.is-entering .gauge .needle,main.is-entering .bars .track i,main.is-entering .hb .track i,main.is-entering .cols>div{animation:none}
+ .btn,.chip,.seg button,.seg2 button,.acts button,.up,.tabs button,.link,.aitag,input.t,select.t,.trace .ic{transition-duration:.01ms}
+}
 </style>
 </head>
 <body>
@@ -459,8 +493,9 @@ function finalize(o){const p=S.pre;const legitCut=12*((o.ai&&o.ai.legit_signals)
  if(p.watch&&f<85){f=85;up.push('收款帳戶列於疑似涉詐名單，依規則列為高風險')}
  else if(p.acct>=90&&f<55){f=55;up.push('收款帳戶異常程度偏高，依規則至少列為中風險')}
  const level=f>=P.high?'高':f>=P.mid?'中':'低';
- S.res={score:f,weighted,floor:o.ev.floor,level,c,src:o.src,ai:o.ai,flags:o.flags||[],qwhy:o.qwhy||[],pats:o.ev.pats,up,type:level==='低'?'無明顯詐騙':o.ev.type,guard:''};
+ S.res={score:f,weighted,floor:o.ev.floor,level,c,src:o.src,ai:o.ai,flags:o.flags||[],qwhy:o.qwhy||[],pats:o.ev.pats,up,type:level==='低'?'無明顯詐騙':o.ev.type,guard:'',realCases:Array.isArray(o.realCases)?o.realCases:[]};
  if(level==='高'&&S.guard)S.res.guard='自動';
+ if(o.guard)S.res.guard=o.guard;
  S.sent=!!S.res.guard;S.cool=P.cool;S.view='result';render();if(level==='中')tick()}
 function tick(){clearInterval(S.timer);S.timer=setInterval(()=>{S.cool--;const el=$('#cool');if(S.cool<=0){clearInterval(S.timer);render();return}if(el)el.textContent=S.cool},1000)}
 
@@ -527,8 +562,14 @@ async function waitStep(title,fn){const t0=Date.now();const iv=setInterval(()=>{
 // 後端回傳的真實執行步驟逐一播放（每步約 0.35 秒），讓評審看見 AI 代理人依序呼叫了哪些工具
 async function replayTrace(tr){if(!Array.isArray(tr)||!tr.length)return;
  for(const t of tr){const s={title:t.title,note:'',st:'run'};S.trace.push(s);paintTrace();await wait(350);s.note=t.note;s.st='ok';paintTrace()}}
-function paintTrace(){const el=$('#trace');if(el)el.innerHTML=traceHTML()}
-function traceHTML(){return S.trace.map(s=>'<li><span class="ic '+s.st+'"></span><div><b>'+esc(s.title)+'</b><span>'+esc(s.note)+'</span></div></li>').join('')}
+const traceItem=(s,c)=>'<li'+(c?' class="'+c+'"':'')+'><span class="ic '+s.st+'"></span><div><b>'+esc(s.title)+'</b><span>'+esc(s.note)+'</span></div></li>';
+function paintTrace(){const el=$('#trace');if(!el)return;
+ S.trace.forEach((s,i)=>{const li=el.children[i];
+  if(!li){el.insertAdjacentHTML('beforeend',traceItem(s,'is-new'));return}
+  const ic=li.querySelector('.ic'),cls='ic '+s.st;if(ic.className!==cls)ic.className=cls;
+  const b=li.querySelector('b'),sp=li.querySelector('div>span');if(b.textContent!==s.title)b.textContent=s.title;if(sp.textContent!==s.note)sp.textContent=s.note});
+ while(el.children.length>S.trace.length)el.lastElementChild.remove()}
+function traceHTML(){return S.trace.map(s=>traceItem(s)).join('')}
 
 async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now();S.view='analyzing';S.err='';S.trace=[];render();
  if(API.base&&!API.forceSim){
@@ -548,9 +589,7 @@ async function analyze(){const p=PAYEES.find(x=>x.id===S.pid);SLOW.t0=Date.now()
    const ev={c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'};
    const flags=(res.flags||[]).map(f=>({quote:f.quote,reason:f.reason,id:f.id,tool:!!f.tool,img:f.img,box:f.box,box_source:f.box_source}));
    locate(flags);await wait(200);
-   finalize({ev,src:'截圖',ai:res.ai,flags});
-   if(S.res&&Array.isArray(res.real_cases)){S.res.realCases=res.real_cases;render()}
-   if(res.guardian&&res.guardian.sent&&S.res){S.res.guard='SNS 已發送';render()}
+   finalize({ev,src:'截圖',ai:res.ai,flags,realCases:res.real_cases,guard:res.guardian&&res.guardian.sent?'SNS 已發送':''});
    return;
   }catch(e){
    if(e.code==='unreadable'){S.view='check';S.err='系統無法辨識截圖中的對話內容，請改上傳較清晰之截圖，或改以「快問快答」進行評估。';render();return}
@@ -591,8 +630,7 @@ async function quizRun(){SLOW.t0=Date.now();S.view='analyzing';S.trace=[];render
     return '後端完成，回報 '+((res.trace||[]).length)+' 個執行步驟'});
    await replayTrace(res.trace);
    const pats=(res.patterns||[]).map(x=>({n:x.name,lv:x.level==='high'?'hi':'mid',ids:x.ids||[]}));
-   finalize({ev:{c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'},src:'快問快答',ai:null,qwhy:res.qwhy||[]});
-   if(S.res&&Array.isArray(res.real_cases)){S.res.realCases=res.real_cases;render()}
+   finalize({ev:{c:res.content,floor:res.floor,pats,type:res.scam_type||'無明顯詐騙'},src:'快問快答',ai:null,qwhy:res.qwhy||[],realCases:res.real_cases});
    return;
   }catch(e){S.trace=[]}
  }
@@ -628,7 +666,7 @@ function complete(status){clearInterval(S.timer);const p=PAYEES.find(x=>x.id===S
  EV.push(item);save();
  if(API.base&&!API.forceSim&&item.level!=='未觸發'){apiFetch('/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)}).catch(()=>{})}
  if(status==='放行'||status==='警告後放行')S.ledger.push({ts:Date.now(),amt});S.done=status;S.view='done';render()}
-function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',formErr:'',trace:[],sent:false,more:false});render()}
+function reset(){clearInterval(S.timer);S.imgs.forEach(i=>URL.revokeObjectURL(i.url));Object.assign(S,{rk:(S.rk||0)+1,view:'form',pid:'',amt:'',memo:'',imgs:[],quiz:{},pre:null,res:null,err:'',formErr:'',trace:[],sent:false,more:false});render()}
 // 記住「檢視完整證據與分析」的展開狀態，冷靜期結束或通知守護人重繪時不會自動收合
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='more')S.more=e.target.open},true);
 
@@ -637,7 +675,7 @@ function gauge(s){const cx=130,cy=126,R=100,pt=(v,r)=>{const a=Math.PI*(1-v/100)
  const arc=(a,b,col)=>{const[x1,y1]=pt(a,R),[x2,y2]=pt(b,R);return'<path d="M'+x1+' '+y1+'A'+R+' '+R+' 0 0 1 '+x2+' '+y2+'" fill="none" stroke="'+col+'" stroke-width="14"/>'};
  const[nx,ny]=pt(s,R-22);let ticks='';for(let v=0;v<=100;v+=10){const[a1,b1]=pt(v,R+10),[a2,b2]=pt(v,R+16);ticks+='<line x1="'+a1+'" y1="'+b1+'" x2="'+a2+'" y2="'+b2+'" stroke="var(--mute)" stroke-width="2"/>'}
  return'<svg class="gauge" viewBox="0 0 260 186" role="img" aria-label="風險分數 '+s+'">'+arc(0,P.mid-.5,'var(--lo)')+arc(P.mid+.5,P.high-.5,'var(--mid)')+arc(P.high+.5,100,'var(--hi)')+ticks+
- '<line x1="'+cx+'" y1="'+cy+'" x2="'+nx+'" y2="'+ny+'" stroke="#E60012" stroke-width="5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="9" fill="var(--ink)"/>'+
+ '<line class="needle" style="--sweep:'+(-1.8*s)+'deg" x1="'+cx+'" y1="'+cy+'" x2="'+nx+'" y2="'+ny+'" stroke="#E60012" stroke-width="5" stroke-linecap="round"/><circle cx="'+cx+'" cy="'+cy+'" r="9" fill="var(--ink)"/>'+
  '<text x="'+cx+'" y="'+(cy+54)+'" text-anchor="middle" font-size="40" font-weight="700" fill="var(--ink)">'+s+'</text></svg>'}
 function bar(lbl,v,w){return'<div class="row"><span>'+lbl+(w?'<br><span class="small mute">權重 '+Math.round(w*100)+'%</span>':'')+'</span><div class="track"><i style="width:'+v+'%"></i></div><span class="n">'+v+'</span></div>'}
 const logoSm='<div class="logo"><svg width="13" height="13" viewBox="0 0 18 18"><path d="M3 15V7l6-4 6 4v8" fill="none" stroke="var(--card)" stroke-width="2.4"/></svg></div>';
@@ -786,7 +824,7 @@ function vBank(){if(S.caseId){const e=EV.find(x=>x.id===S.caseId);if(e)return vC
  '<h2>每日觸發與攔阻</h2><div class="cols">'+days.map(d=>'<div style="height:'+(d.n/mx*100)+'%" title="'+md(d.t)+'：觸發 '+d.n+'，攔阻 '+d.b+'"><i style="height:'+(d.n?d.b/d.n*100:0)+'%"></i></div>').join('')+'</div>'+
  '<div class="axis"><span>'+md(days[0].t)+'</span><span>灰：觸發　紅：攔阻</span><span>'+md(days[per-1].t)+'</span></div>'+
  '<h2>中高風險詐騙類型</h2>'+(tyl.length?tyl.map(t=>'<div class="hb"><span>'+esc(t[0])+'</span><div class="track"><i style="width:'+(t[1]/tmx*100)+'%"></i></div><span class="n" style="text-align:right">'+t[1]+'</span></div>').join(''):'<p class="small mute">此期間無中高風險案件。</p>')+
- '<details style="margin-top:14px"><summary class="small mute">查看 AI 判讀離線實測基準（v0.2 真實 Bedrock，與上方模擬營運 KPI 無關）</summary><div class="panel small" style="margin-top:8px"><b>165 改編測試集 76 筆</b>：攔下詐騙 52/52（100%），誤報 0/24（0%）；v0.1 舊版誤報 4/24（16.7%）。<br><b>自製測試集 40 筆</b>（含 2 筆提示注入）：攔下 20/20，誤報 0/20；v0.1 舊版誤報 1/20。<br><span class="mute">測試對話皆為團隊自製的虛構截圖，詐騙對話改編自 165 公開案例；完整報告見 GitHub 的 eval/report_165.md。</span></div></details>'+
+ '<details style="margin-top:14px"><summary class="small mute">查看 AI 判讀離線實測基準（v0.2 真實 Bedrock，與上方模擬營運 KPI 無關）</summary><div class="panel small" style="margin-top:8px"><b>165 改編測試集 76 筆</b>：攔下詐騙 52/52（100%），誤報 0/24（0%）；v0.1 舊版誤報 4/24（16.7%）。<br><b>自製測試集 40 筆</b>（含 2 筆提示注入）：攔下 20/20，誤報 0/20；v0.1 舊版誤報 1/20。<br><b>真假混雜測試集 40 筆</b>（接近盲測，建立後未調整規則）：攔下詐騙 21/22（95.5%），誤報 0/18（0%）。<br><span class="mute">測試對話皆為團隊自製的虛構截圖，詐騙對話部分改編自 165 公開案例；完整報告見 GitHub 的 eval/report_165.md 與 eval/report_mix40.md。</span></div></details>'+
  '<button class="link" data-act="clear">清除示範紀錄</button>'}
 function vCase(e){const d=e.ev,tk=TALK[e.type]||TALK['其他'],talk=e.talk||{open:OPEN,qs:tk[0],close:tk[1]},tags=_caseTags(e);
  let h='<button class="link" style="width:auto;text-align:left" data-act="close">← 回儀表板</button><h1>案件卡</h1><p class="small mute">'+md(e.ts)+' '+hm(e.ts)+'　客戶轉帳對象：'+esc(e.payee)+(e.acct?'（'+esc(e.acct)+'）':'')+'</p>'+
@@ -854,9 +892,55 @@ function heroify(m){
  const c=document.createElement('div');c.className='crumb';c.innerHTML=cr.map((x,i)=>i<cr.length-1?'<span>'+esc(x)+'</span>':'<b>'+esc(x)+'</b>').join('<i>›</i>');d.appendChild(c);
  m.querySelectorAll('h2').forEach(x=>{if(!x.id)x.insertAdjacentHTML('afterbegin','')});
 }
+/* ---------- 動態：頁面轉場、同頁狀態更新、數字 Count-up ---------- */
+const RM=window.matchMedia('(prefers-reduced-motion: reduce)');
+const bez=(x1,y1,x2,y2)=>{const cx=3*x1,bx=3*(x2-x1)-cx,ax=1-cx-bx,cy=3*y1,by=3*(y2-y1)-cy,ay=1-cy-by;
+ const X=t=>((ax*t+bx)*t+cx)*t,Y=t=>((ay*t+by)*t+cy)*t,D=t=>(3*ax*t+2*bx)*t+cx;
+ return x=>{if(x<=0)return 0;if(x>=1)return 1;let t=x;for(let i=0;i<8;i++){const e=X(t)-x;if(Math.abs(e)<1e-5)break;const d=D(t);if(Math.abs(d)<1e-6)break;t-=e/d}return Y(t)}};
+const EASE_ENTER=bez(.16,1,.3,1);
+let lastKey=null,enterTimer=0,cuGen=0;
+function syncAttrs(o,n){[...o.attributes].forEach(a=>{if(!n.hasAttribute(a.name)&&!(o.nodeName==='DETAILS'&&a.name==='open'))o.removeAttribute(a.name)});
+ [...n.attributes].forEach(a=>{if(o.nodeName==='DETAILS'&&a.name==='open')return;if(o.getAttribute(a.name)!==a.value)o.setAttribute(a.name,a.value)})}
+const morph=(a,b)=>morphKids(a,b);
+function morphEl(a,b){
+ if(a.nodeName==='INPUT'&&a.type==='file')return;
+ if(a.nodeName==='INPUT'&&a.getAttribute('value')!==b.getAttribute('value'))a.value=b.getAttribute('value')||'';
+ syncAttrs(a,b);morphKids(a,b);
+ if(a.nodeName==='SELECT')a.value=b.value}
+function morphKids(o,n){const oc=[...o.childNodes],nc=[...n.childNodes];
+ for(let i=0;i<Math.max(oc.length,nc.length);i++){const a=oc[i],b=nc[i];
+  if(!b){o.removeChild(a);continue}
+  if(!a){const c=b.cloneNode(true);o.appendChild(c);if(c.nodeType===1&&!RM.matches)c.classList.add('m-in');continue}
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){o.replaceChild(b.cloneNode(true),a);continue}
+  if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;continue}
+  morphEl(a,b)}}
+/* 舊頁以疊層淡出，不阻擋操作；新頁立即可用 */
+function leave(m){document.querySelectorAll('main.ghost').forEach(g=>g.remove());
+ if(RM.matches||lastKey===null||!m.firstElementChild)return;
+ const g=document.createElement('main');g.className='ghost';g.setAttribute('aria-hidden','true');g.inert=true;
+ g.innerHTML=m.innerHTML;g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+ g.style.cssText='top:'+m.offsetTop+'px;left:'+m.offsetLeft+'px;width:'+m.offsetWidth+'px;height:'+m.offsetHeight+'px';
+ m.parentNode.appendChild(g);g.scrollTop=m.scrollTop;
+ g.addEventListener('animationend',()=>g.remove(),{once:true});setTimeout(()=>g.remove(),420)}
+function countUp(m){if(RM.matches)return;const gen=++cuGen;
+ const els=[];const g=m.querySelector('.gauge text');if(g)els.push([g,3*45]);m.querySelectorAll('.kpi b').forEach(b=>els.push([b,120]));
+ els.forEach(([el,delay])=>{const txt=el.textContent,mm=txt.match(/^(\D*?)([\d,]+)(\D*)$/);if(!mm)return;
+  const end=+mm[2].replace(/,/g,'');if(!end)return;const grp=mm[2].indexOf(',')>=0,dur=480,t0=performance.now()+delay;
+  const show=v=>mm[1]+(grp?v.toLocaleString('zh-TW'):v)+mm[3];el.textContent=show(0);
+  const f=now=>{if(gen!==cuGen||!el.isConnected){if(gen!==cuGen&&el.isConnected)el.textContent=txt;return}
+   const q=Math.min(1,Math.max(0,(now-t0)/dur));if(q<1){el.textContent=show(Math.round(end*EASE_ENTER(q)));requestAnimationFrame(f)}else el.textContent=txt};
+  requestAnimationFrame(f)})}
+function enter(m){clearTimeout(enterTimer);m.classList.remove('is-entering');
+ [...m.children].forEach((c,i)=>c.style.setProperty('--i',Math.min(i,7)));
+ void m.offsetWidth;m.classList.add('is-entering');
+ enterTimer=setTimeout(()=>m.classList.remove('is-entering'),1000);countUp(m)}
 function render(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));const m=$('#main');
- m.innerHTML=S.tab==='bank'?vBank():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
- heroify(m);m.scrollTop=0;if(S.tab==='pay'&&S.view==='form'){pinfo();amtErr(S.formErr)}if(S.tab==='pay'&&S.view==='analyzing')startTips()}
+ const html=S.tab==='bank'?vBank():S.tab==='dev'?vDev():S.view==='form'?vForm():S.view==='check'?vCheck():S.view==='quiz'?vQuiz():S.view==='analyzing'?vAnalyzing():S.view==='result'?vResult():vDone();
+ const key=(S.tab==='pay'?S.view:S.tab==='bank'?'bank:'+(S.caseId||'dash'):'dev')+'|'+(S.rk||0);
+ const same=key===lastKey;
+ if(same){cuGen++;const t=document.createElement('main');t.innerHTML=html;heroify(t);morph(m,t)}
+ else{leave(m);m.innerHTML=html;heroify(m);m.scrollTop=0;enter(m)}
+ lastKey=key;if(S.tab==='pay'&&S.view==='form'){pinfo();amtErr(S.formErr)}if(S.tab==='pay'&&S.view==='analyzing'&&!same)startTips()}
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
@@ -881,7 +965,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='lab'){const ev=EV.find(x=>x.id===b.dataset.id);if(ev){ev.status=b.dataset.s;save();if(API.base&&!API.forceSim){apiFetch('/cases/'+encodeURIComponent(ev.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:b.dataset.s})}).catch(()=>{})}render()}}
  else if(a==='apiscroll'){S.tab='dev';render()}
  else if(a==='slowtog'){SLOW.on=!SLOW.on;try{localStorage.setItem('atg-slow',SLOW.on?'1':'0')}catch(err){}render()}
- else if(a==='simtog'){API.forceSim=!API.forceSim;try{localStorage.setItem('atg-force-sim',API.forceSim?'1':'0')}catch(err){}updateAITag();render()}
+ else if(a==='simtog'){API.forceSim=!API.forceSim;try{localStorage.setItem('atg-force-sim',API.forceSim?'1':'0')}catch(err){}if(!API.forceSim)await initAI();else updateAITag();render()}
  else if(a==='clear'){EV=EV.filter(x=>!x.demo);S.caseId='';save();render()}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='amt'){t.value=t.value.replace(/[^\d]/g,'');S.amt=t.value;S.formErr='';amtErr()}else if(t.id==='memo')S.memo=t.value});
 document.addEventListener('change',async e=>{const t=e.target;if(t.id==='pid'){S.pid=t.value;S.formErr='';pinfo();amtErr()}

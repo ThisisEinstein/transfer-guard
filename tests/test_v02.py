@@ -208,3 +208,17 @@ class Dataset165Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DatasetMix40Tests(unittest.TestCase):
+    def test_mix40_integrity(self):
+        root = Path(__file__).resolve().parent.parent
+        data = json.loads((root / "eval" / "dataset_mix40.json").read_text(encoding="utf-8"))
+        ids = {s["id"] for s in R["signals"]}
+        cases = data["cases"]
+        self.assertEqual(len(cases), 40)
+        self.assertEqual(sum(c["is_fraud"] for c in cases), 22)
+        self.assertEqual(len({c["id"] for c in cases}), 40)
+        for c in cases:
+            self.assertTrue(set(c["mock_hits"]) <= ids, c["id"])
+            self.assertTrue((root / "eval" / "screenshots_mix40" / f"{c['id']}.png").is_file(), c["id"])

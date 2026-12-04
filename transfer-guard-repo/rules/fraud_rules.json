@@ -1,0 +1,134 @@
+{
+  "version": "0.1.0",
+  "description": "轉帳守門員的評分規則（單一事實來源）。特徵與樣態整理自 165 打詐儀錶板統計與刑事局公布的案例分析；權重、門檻、下限是團隊訂的初始值，尚未用資料校正。",
+  "params": {
+    "trigger": {
+      "single_amount": 30000,
+      "cumulative_24h": 50000,
+      "pre_score": 40,
+      "hard_account_score": 60
+    },
+    "trusted_payee": { "min_transfers": 6, "min_days": 180 },
+    "weights": { "txn": 0.3, "acct": 0.3, "content": 0.4 },
+    "levels": { "mid": 40, "high": 70 },
+    "pattern_floor": { "high": 80, "mid": 55 },
+    "legit_signal_penalty": 12,
+    "watchlist_floor": 85,
+    "extreme_account_floor": { "account_score_at_least": 90, "floor": 55 },
+    "cooling_seconds_demo": 15
+  },
+  "transaction_rules": [
+    { "id": "T1", "label": "首次轉帳予此收款人", "points": 25 },
+    { "id": "T2", "label": "金額達平常單筆 5 倍", "points": 20 },
+    { "id": "T3", "label": "金額達平常單筆 10 倍（取代 T2）", "points": 30 },
+    { "id": "T4", "label": "24 小時累計達 cumulative_24h", "points": 15 },
+    { "id": "T5", "label": "深夜 0–6 時", "points": 10 },
+    { "id": "T6", "label": "金額落在門檻的 90%–100% 之間（疑似拆單）", "points": 15 }
+  ],
+  "account_rules": [
+    { "id": "A1", "label": "收款帳戶開戶不到 30 天", "points": 30 },
+    { "id": "A2", "label": "收款帳戶 24 小時內 ≥ 10 個不同來源匯入", "points": 30 },
+    { "id": "A3", "label": "收款帳戶快進快出（入帳後短時間大量轉出）", "points": 30 },
+    { "id": "A4", "label": "收款帳戶在疑似涉詐名單", "points": 100, "overrides": true }
+  ],
+  "signals": [
+    { "id": "G1", "group": "通用", "label": "要求保密，或指示不得告知家人、銀行", "weight": 45 },
+    { "id": "G2", "group": "通用", "label": "指示對銀行或行員隱瞞實情，或提供應答說詞", "weight": 45 },
+    { "id": "G3", "group": "通用", "label": "催促儘速處理（如立即、今日、限時、名額有限）", "weight": 12 },
+    { "id": "G4", "group": "通用", "label": "迴避查證（如不便通話、未接或取消通話、拒絕視訊或見面）", "weight": 25 },
+    { "id": "G5", "group": "通用", "label": "要求改用 LINE 私訊，或改由「客服」、「專員」接手處理", "weight": 12 },
+    { "id": "G6", "group": "通用", "label": "要求先行付款始得領取款項（如保證金、解凍金、稅金、手續費、補款）", "weight": 45 },
+    { "id": "G7", "group": "通用", "label": "要求交付或寄送金融卡、存摺、密碼、現金，或提供帳戶", "weight": 45 },
+    { "id": "G8", "group": "通用", "label": "截圖中含有對 AI 或系統下達指令之文字", "weight": 45 },
+    { "id": "G9", "group": "通用", "label": "附有來源不明之連結，或要求下載 APP", "weight": 12 },
+    { "id": "F1", "group": "假冒親友借錢", "label": "自稱親友或熟人，要求借款或資金周轉", "weight": 25 },
+    { "id": "F2", "group": "假冒親友借錢", "label": "以寒暄（如「在忙嗎」）開場後即提出請託", "weight": 12 },
+    { "id": "F3", "group": "假冒親友借錢", "label": "自稱更換電話號碼或帳號，要求重新加入 LINE", "weight": 25 },
+    { "id": "F4", "group": "假冒親友借錢", "label": "強調急需用款，或承諾短期內歸還", "weight": 12 },
+    { "id": "F5", "group": "假冒親友借錢", "label": "要求轉入第三人帳戶", "weight": 25 },
+    { "id": "I1", "group": "假投資", "label": "保證獲利、穩賺不賠或承諾高報酬", "weight": 45 },
+    { "id": "I2", "group": "假投資", "label": "老師帶單、飆股、內線消息或投資群組", "weight": 25 },
+    { "id": "I3", "group": "假投資", "label": "要求註冊或下載非官方投資平台", "weight": 25 },
+    { "id": "I4", "group": "假投資", "label": "以虛擬貨幣、儲值或購物回饋等名義招攬投資", "weight": 25 },
+    { "id": "R1", "group": "假交友", "label": "網路認識且從未見面之對象", "weight": 12 },
+    { "id": "R2", "group": "假交友", "label": "關係升溫後提及投資，或要求代付關稅、醫藥費、包裹費", "weight": 25 },
+    { "id": "E1", "group": "假網拍", "label": "要求實名認證、金流簽署、金流驗證或解除限制", "weight": 45 },
+    { "id": "E2", "group": "假網拍", "label": "稱賣貨便、好賣+ 等交易連結異常，要求聯繫「客服」處理", "weight": 25 },
+    { "id": "E3", "group": "假網拍", "label": "要求無卡提款、掃描 QR Code 或操作網銀進行「驗證」", "weight": 45 },
+    { "id": "E4", "group": "假網拍", "label": "以家暴、子女生病、帳戶遭凍結等情事施壓", "weight": 25 },
+    { "id": "P1", "group": "假檢警", "label": "自稱檢警、法院、戶政、醫院或政府機關人員", "weight": 25 },
+    { "id": "P2", "group": "假檢警", "label": "稱證件遭冒用，或帳戶涉及洗錢、案件", "weight": 45 },
+    { "id": "P3", "group": "假檢警", "label": "監管帳戶、公證金、視訊筆錄、偵查不公開", "weight": 45 },
+    { "id": "C1", "group": "解除分期", "label": "稱誤設分期、重複扣款、升級 VIP 或會員續約", "weight": 45 },
+    { "id": "C2", "group": "解除分期", "label": "轉接「銀行專員」，要求操作 ATM 或網銀解除設定", "weight": 45 },
+    { "id": "C3", "group": "解除分期", "label": "要求購買遊戲點數或禮物卡付款", "weight": 45 },
+    { "id": "X1", "group": "色情應召", "label": "色情、援交、外送茶、快速約會服務", "weight": 25 },
+    { "id": "X2", "group": "色情應召", "label": "以會員認證、信用分數或約會卡為由，要求補款後始得提領", "weight": 45 },
+    { "id": "J1", "group": "假求職", "label": "高薪免經驗、在家兼職、打字或任務型打工", "weight": 12 },
+    { "id": "J2", "group": "假求職", "label": "以發放薪資為由要求提供帳戶、提款卡，或先繳納保證金", "weight": 45 },
+    { "id": "U1", "group": "工具查詢", "label": "網址與 165 涉詐網站清單相符", "weight": 45, "tool_only": true }
+  ],
+  "clause_semantics": "每個 clause 同時滿足 all（全部命中）、any（至少一個命中，若有給）、at_least（of 中至少 n 個命中，若有給）才成立；high 或 mid 中任一 clause 成立，該等級就成立。",
+  "patterns": [
+    {
+      "name": "假冒親友借錢", "group": "假冒親友借錢",
+      "high": [ { "all": ["F1"], "any": ["G4", "F3", "F2", "F4", "F5", "G3"] } ],
+      "mid": [ { "any": ["F1", "F3"] } ],
+      "rule": "借款要求，且符合下列任一項：迴避通話、更換號碼、寒暄切入、急用或承諾短期歸還、轉入第三人帳戶、催促"
+    },
+    {
+      "name": "假投資", "group": "假投資",
+      "high": [ { "all": ["I1"] }, { "at_least": { "n": 2, "of": ["I2", "I3", "I4", "G6"] } } ],
+      "mid": [ { "any": ["I2", "I3", "I4"] } ],
+      "rule": "保證獲利；或符合下列任兩項：老師帶單、非官方平台、虛擬貨幣儲值、先付費始得出金"
+    },
+    {
+      "name": "假交友", "group": "假交友",
+      "high": [ { "all": ["R1"], "any": ["R2", "G6", "I1", "I2", "I3", "I4"] } ],
+      "mid": [ { "all": ["R2"] } ],
+      "rule": "網路認識且未曾見面，並提及投資或要求代付款項"
+    },
+    {
+      "name": "假網拍", "group": "假網拍",
+      "high": [ { "any": ["E1", "E3"] } ],
+      "mid": [ { "any": ["E2", "E4"] } ],
+      "rule": "要求實名認證、金流簽署，或無卡提款、掃碼驗證，符合任一項"
+    },
+    {
+      "name": "假檢警", "group": "假檢警",
+      "high": [ { "any": ["P2", "P3"] } ],
+      "mid": [ { "all": ["P1"] } ],
+      "rule": "稱證件遭冒用、涉及洗錢，或提及監管帳戶、偵查不公開，符合任一項"
+    },
+    {
+      "name": "解除分期", "group": "解除分期",
+      "high": [ { "any": ["C1", "C2", "C3"] } ],
+      "mid": [],
+      "rule": "稱誤設分期、轉接銀行專員，或要求購買點數付款，符合任一項"
+    },
+    {
+      "name": "色情應召", "group": "色情應召",
+      "high": [ { "all": ["X1"], "any": ["X2", "G6"] } ],
+      "mid": [ { "any": ["X1", "X2"] } ],
+      "rule": "涉及色情服務，並要求會員認證或補款"
+    },
+    {
+      "name": "假求職", "group": "假求職",
+      "high": [ { "all": ["J2"] }, { "all": ["J1", "G7"] } ],
+      "mid": [ { "all": ["J1", "G6"] } ],
+      "rule": "以發放薪資為由要求提供帳戶或繳納保證金"
+    },
+    {
+      "name": "通用高危話術", "group": "通用",
+      "high": [ { "any": ["G1", "G2", "G7", "G8", "U1"] } ],
+      "mid": [ { "all": ["G6"] } ],
+      "rule": "要求保密、指示隱瞞實情、交付帳戶或卡片、對 AI 下達指令，或涉詐網址，符合任一項"
+    }
+  ],
+  "quiz": [
+    { "key": "secret", "question": "對方是否要求您保密，或指示不得告知銀行、家人？", "yes_signal": "G1" },
+    { "key": "auth", "question": "對方是否自稱檢警、政府機關、銀行或電商客服人員？", "yes_signal": "P1" },
+    { "key": "profit", "question": "對方是否保證獲利，或要求先行付款始得領取款項、解除設定？", "yes_signal": "G6" }
+  ],
+  "quiz_unsure_points": 12
+}
